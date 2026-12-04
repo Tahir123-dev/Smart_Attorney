@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background: #07080d;
+  color: #fff;
+  font-family: "Baloo Thambi 2", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+img,
+svg,
+video {
+  display: block;
+}
+
+::selection {
+  background: #8b8cff;
+  color: #07080d;
+}
+
+.page-home section[id],
+.page-home .dict[id] {
+  scroll-margin-top: 100px;
+}
+
+html:has(.page-auth),
+html:has(.page-auth) * {
+  scrollbar-width: none !important;
+}
+
+html:has(.page-auth)::-webkit-scrollbar,
+html:has(.page-auth) *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+html:has(body.page-client-dashboard-body),
+html:has(body.page-lawyer-dashboard-body),
+html:has(body.page-admin-panel-body),
+body.page-client-dashboard-body,
+body.page-lawyer-dashboard-body,
+body.page-admin-panel-body {
+  scrollbar-width: none !important;
+}
+
+html:has(body.page-client-dashboard-body)::-webkit-scrollbar,
+html:has(body.page-lawyer-dashboard-body)::-webkit-scrollbar,
+html:has(body.page-admin-panel-body)::-webkit-scrollbar,
+body.page-client-dashboard-body::-webkit-scrollbar,
+body.page-lawyer-dashboard-body::-webkit-scrollbar,
+body.page-admin-panel-body::-webkit-scrollbar,
+.hide-root-scrollbar::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+.hide-root-scrollbar {
+  scrollbar-width: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: #8b8cff #07080d !important;
+}
+
+::-webkit-scrollbar {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+::-webkit-scrollbar-track {
+  background: linear-gradient(90deg, #05060a, #0b0d14 50%, #05060a) !important;
+  border-left: 1px solid #1a1e2e !important;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 99px !important;
+  border: 3px solid transparent !important;
+  background: linear-gradient(180deg, #e2e6ff, #8b8cff 45%, #4a4f9a) padding-box !important;
+  box-shadow: inset 0 0 0 1px #ffffff33 !important;
+  min-height: 60px !important;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #fff, #a9acff 45%, #6a70d8) padding-box !important;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #c9d0ff, #7d83ff 50%, #4a4f9a) padding-box !important;
+}
+
+::-webkit-scrollbar-corner {
+  background: #05060a !important;
+}

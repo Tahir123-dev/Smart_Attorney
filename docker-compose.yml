@@ -1,0 +1,148 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: smart-attorney-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: smart-attorney-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-smart_attorney}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-smart_attorney}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: smart-attorney-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
+  backend:
+    image: smart-attorney-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smart-attorney-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-smart_attorney}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${BACKEND_SECRET_KEY:-smart-attorney-docker-secret}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - backend-uploads:/app/uploads
+    command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
+  celery-worker:
+    image: smart-attorney-backend:latest
+    container_name: smart-attorney-celery
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-smart_attorney}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${BACKEND_SECRET_KEY:-smart-attorney-docker-secret}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - backend-uploads:/app/uploads
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2 -Q celery,document_processing,analysis
+    networks:
+      - smart-attorney-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart-attorney-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      NODE_ENV: production
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-smart-attorney-nextauth-secret}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/smartattorney}
+      AI_BACKEND_URL: http://backend:8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/ai-backend/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
+volumes:
+  mongo-data:
+  postgres-data:
+  backend-uploads:
+
+networks:
+  smart-attorney-net:
+    driver: bridge

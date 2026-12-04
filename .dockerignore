@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+.git
+.env
+.env.local
+data/stt-venv
+data/chat-cache
+data/chat-storage
+backend/.venv
+backend/venv
+backend/__pycache__
+backend/.pytest_cache
+backend/uploads
+**/__pycache__
+*.pyc
+npm-debug.log*

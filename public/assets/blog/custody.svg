@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d1020"/><stop offset=".55" stop-color="#1b2147"/><stop offset="1" stop-color="#0a0d18"/></linearGradient><radialGradient id="glow" cx=".78" cy=".18" r=".7"><stop stop-color="#a9adff" stop-opacity=".42"/><stop offset="1" stop-color="#a9adff" stop-opacity="0"/></radialGradient><linearGradient id="line" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f1f3ff"/><stop offset="1" stop-color="#8b8cff"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#bg)"/><rect width="1200" height="675" fill="url(#glow)"/>
+<g opacity=".16" fill="none" stroke="#c9d0ff" stroke-width="1"><path d="M0 470C220 400 380 510 600 440S980 360 1200 430"/><path d="M0 520C240 450 400 560 620 490S980 410 1200 480"/><path d="M0 570C260 500 420 610 640 540S1000 460 1200 530"/></g>
+<g transform="translate(600 330)" fill="none" stroke="url(#line)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"><path d="M0-185V165M-190 165H190M-270-65H270M-270-65l-62 142a78 78 0 00124 0zM270-65l62 142a78 78 0 01-124 0z"/><circle cx="0" cy="-200" r="24"/></g>
+<circle cx="1010" cy="150" r="130" fill="#8b8cff" opacity=".1"/><circle cx="180" cy="560" r="170" fill="#c9d0ff" opacity=".06"/>
+</svg>
