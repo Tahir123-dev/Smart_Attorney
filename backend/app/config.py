@@ -21,14 +21,11 @@ class Settings(BaseSettings):
 
     # ── External API keys ────────────────────────────────────────────────
     OPENAI_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
     AI_API_KEY: str = ""
+    AI_BASE_URL: str = ""
+    AI_CHAT_MODEL: str = ""
     COHERE_API_KEY: str = ""
-
-    @model_validator(mode="after")
-    def _fallback_ai_key(self) -> "Settings":
-        if not self.OPENAI_API_KEY and self.AI_API_KEY:
-            self.OPENAI_API_KEY = self.AI_API_KEY
-        return self
 
     # ── File uploads ─────────────────────────────────────────────────────
     UPLOAD_DIR: str = "./uploads"
@@ -40,6 +37,33 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 64
     EMBEDDING_MODEL: str = "text-embedding-3-small"
     EMBEDDING_DIMENSIONS: int = 1536
+
+    @model_validator(mode="after")
+    def _normalize_ai_provider(self) -> "Settings":
+        if not self.OPENAI_API_KEY:
+            self.OPENAI_API_KEY = self.AI_API_KEY or self.GEMINI_API_KEY
+        is_gemini = (
+            bool(self.GEMINI_API_KEY)
+            or self.OPENAI_API_KEY.startswith("AIza")
+            or self.OPENAI_API_KEY.startswith("AQ.")
+            or "generativelanguage.googleapis.com" in self.AI_BASE_URL
+        )
+        if is_gemini:
+            if not self.AI_BASE_URL or "127.0.0.1" in self.AI_BASE_URL or "localhost" in self.AI_BASE_URL:
+                self.AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+            if not self.AI_CHAT_MODEL or self.AI_CHAT_MODEL in ("auto", "gemini-2.5-flash"):
+                self.AI_CHAT_MODEL = "gemini-3.5-flash-lite"
+            if self.EMBEDDING_MODEL == "text-embedding-3-small":
+                self.EMBEDDING_MODEL = "gemini-embedding-001"
+        else:
+            if not self.AI_CHAT_MODEL or self.AI_CHAT_MODEL == "auto":
+                self.AI_CHAT_MODEL = "gpt-4o-mini"
+        return self
+
+    @property
+    def effective_api_base(self) -> str | None:
+        base = self.AI_BASE_URL.strip()
+        return base if base else None
 
     @property
     def allowed_extensions_list(self) -> list[str]:

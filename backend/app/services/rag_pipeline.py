@@ -63,7 +63,10 @@ class RAGPipeline:
         self._cohere_client = None
 
         if _OPENAI_AVAILABLE and settings.OPENAI_API_KEY:
-            self._openai_client = openai.AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+            client_kwargs: dict[str, Any] = {"api_key": settings.OPENAI_API_KEY}
+            if settings.effective_api_base:
+                client_kwargs["base_url"] = settings.effective_api_base
+            self._openai_client = openai.AsyncOpenAI(**client_kwargs)
         if _COHERE_AVAILABLE and settings.COHERE_API_KEY:
             self._cohere_client = cohere.AsyncClient(api_key=settings.COHERE_API_KEY)
 
@@ -74,6 +77,7 @@ class RAGPipeline:
                 resp = await self._openai_client.embeddings.create(
                     input=text_input[:8000],
                     model=settings.EMBEDDING_MODEL,
+                    dimensions=settings.EMBEDDING_DIMENSIONS,
                 )
                 return resp.data[0].embedding
             except Exception as e:

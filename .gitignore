@@ -23,6 +23,15 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.sqlite
+*.db
+.vscode/
+.idea/
+*.log
 
 # debug
 npm-debug.log*

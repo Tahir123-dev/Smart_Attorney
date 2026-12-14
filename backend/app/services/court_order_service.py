@@ -95,11 +95,14 @@ class CourtOrderService:
         self.rag = rag_pipeline or RAGPipeline()
         self.llm = None
         if _LANGCHAIN_AVAILABLE and settings.OPENAI_API_KEY:
-            self.llm = ChatOpenAI(
-                model="gpt-4o-mini",
-                temperature=0.1,
-                api_key=settings.OPENAI_API_KEY,
-            )
+            llm_kwargs: dict[str, Any] = {
+                "model": settings.AI_CHAT_MODEL,
+                "temperature": 0.1,
+                "api_key": settings.OPENAI_API_KEY,
+            }
+            if settings.effective_api_base:
+                llm_kwargs["base_url"] = settings.effective_api_base
+            self.llm = ChatOpenAI(**llm_kwargs)
 
     def classify_order(self, text: str) -> tuple[str, str]:
         """Classify the incoming legal notice/order and map its procedural framework."""
