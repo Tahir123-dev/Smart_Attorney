@@ -36,8 +36,6 @@ export function SitemapPage() {
             <li>
               <Pill href="/register">Create account</Pill>
               <ul>
-                <li><Pill href="/otp">Verify email</Pill></li>
-                <li><Pill href="/authenticator">Authenticator</Pill></li>
                 <li><Pill href="/pending">Pending verification</Pill></li>
               </ul>
             </li>

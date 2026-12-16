@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AuthShell } from "../common/auth-shell";
 import { ArrowRightIcon, LockIcon } from "../common/icons";
-import { go, saveIntent, storageSet } from "../../lib/client";
+import { fetchJson, go, homeFor, signInWithPassword, startGoogleSignIn } from "../../lib/client";
 import { GoogleButton } from "./google-button";
 import { RoleSelector } from "./role-selector";
 
@@ -21,25 +21,47 @@ export function RegisterForm({ role: initialRole = "" }: RegisterFormProps) {
   const [role, setRole] = useState(initialRole || "client");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const professional = role === "lawyer" || role === "firm";
 
   const onGoogle = async () => {
-    const entered = email.trim().toLowerCase() || "you@gmail.com";
-    const dest = role === "lawyer" || role === "firm" ? "/lawyer-dashboard" : "/client-dashboard";
-    storageSet("email", entered);
-    storageSet("role", role);
-    storageSet("pname", name.trim());
-    storageSet("googleFrom", "register");
-    storageSet("googleDest", dest);
-    await saveIntent({ role, from: "register", dest });
-    go("/authenticator");
+    setError("");
+    try {
+      await startGoogleSignIn(role, "register", homeFor(role));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Google sign-in failed");
+    }
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    storageSet("role", role);
-    storageSet("email", email);
-    storageSet("pname", name);
-    go(`/otp?flow=register&role=${encodeURIComponent(role)}`);
+    setError("");
+    const entered = email.trim().toLowerCase();
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError("Use at least 8 characters with a letter and a number.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await fetchJson("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), email: entered, password, role }),
+      });
+      await signInWithPassword(entered, password);
+      // Lawyers/firms are routed to their profile form and then the pending-approval page by the dashboard guard.
+      go(homeFor(role));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to create account");
+      setBusy(false);
+    }
   };
 
   return (
@@ -59,13 +81,26 @@ export function RegisterForm({ role: initialRole = "" }: RegisterFormProps) {
               <input id="e" name="e" type="email" placeholder=" " required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
               <label htmlFor="e">Email</label>
             </div>
-            <p className="hint">We&rsquo;ll verify your email with a 6-digit code, then you&rsquo;ll set your password.</p>
+            <div className="fld">
+              <input id="p" name="p" type="password" placeholder=" " required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <label htmlFor="p">Password</label>
+            </div>
+            <div className="fld">
+              <input id="p2" name="p2" type="password" placeholder=" " required minLength={8} autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+              <label htmlFor="p2">Confirm password</label>
+            </div>
+            <p className="hint">
+              {professional
+                ? "At least 8 characters with a letter and a number. Your account will be sent to our admins for verification."
+                : "At least 8 characters with a letter and a number."}
+            </p>
             <label className="chk">
               <input type="checkbox" required />
               <span>I agree to the Terms &amp; Privacy Policy. I understand AI guidance is not legal advice.</span>
             </label>
-            <button className="go" type="submit">
-              <span>Create account</span>
+            <p className="msg" style={{ display: error ? "block" : "none" }}>{error}</p>
+            <button className="go" type="submit" disabled={busy}>
+              <span>{busy ? "Creating account…" : "Create account"}</span>
               <ArrowRightIcon />
             </button>
           </form>

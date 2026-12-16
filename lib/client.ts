@@ -139,6 +139,39 @@ export async function authCallback(provider: string, params: Record<string, stri
   });
 }
 
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const providers = email.trim().toLowerCase() === ADMIN_EMAIL ? ["admin-password", "password"] : ["password"];
+  for (const provider of providers) {
+    try {
+      const result = await authCallback(provider, { email, password, callbackUrl: "/" });
+      const url = readString(result.url);
+      if (!url.includes("error=")) return;
+    } catch {
+      // Try the next provider, then fall through to the generic error.
+    }
+  }
+  throw new Error("Incorrect email or password");
+}
+
+export async function startGoogleSignIn(role: string, from: string, dest: string): Promise<void> {
+  await saveIntent({ role, from, dest });
+  const csrfToken = await getCsrfToken();
+  const callbackUrl = `/setup-password?source=google&dest=${encodeURIComponent(dest)}&role=${encodeURIComponent(role)}`;
+  const response = await fetch("/api/auth/signin/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ csrfToken, callbackUrl, json: "true" }),
+    credentials: "same-origin",
+  });
+  const data: unknown = await response.json().catch(() => ({}));
+  const url = isRecord(data) ? readString(data.url) : "";
+  if (url && !url.includes("error=")) {
+    window.location.href = url;
+    return;
+  }
+  throw new Error("Google sign-in is not available right now.");
+}
+
 export async function signOut(): Promise<void> {
   const csrfToken = await getCsrfToken();
   const body = new URLSearchParams({ csrfToken, callbackUrl: "/" });

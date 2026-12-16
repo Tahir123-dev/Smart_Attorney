@@ -54,13 +54,10 @@ export function SitemapFullPage() {
                   <ul>
                     <li>
                       <Card>
-                        <Pill top href="/authenticator">Authenticator</Pill>
+                        <Pill top href="/pending">Pending verification</Pill>
                         <Stack>
-                          <Pill href="/authenticator">Header</Pill>
-                          <Pill href="/authenticator">6-digit code entry</Pill>
-                          <Pill href="/authenticator">Copy setup key</Pill>
-                          <Pill href="/authenticator">Verify &amp; continue</Pill>
-                          <Pill href="/authenticator">Use a different account</Pill>
+                          <Pill href="/pending">Awaiting admin approval</Pill>
+                          <Pill href="/pending">Rejection reason</Pill>
                         </Stack>
                       </Card>
                       <ul>

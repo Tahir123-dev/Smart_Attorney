@@ -6,14 +6,13 @@ import { AuthShell } from "../common/auth-shell";
 import { ArrowRightIcon, LockIcon } from "../common/icons";
 import {
   ADMIN_EMAIL,
-  authCallback,
   getIntent,
   getSession,
   go,
   homeFor,
-  saveIntent,
+  signInWithPassword,
+  startGoogleSignIn,
   storageDelete,
-  storageSet,
 } from "../../lib/client";
 import { GoogleButton } from "./google-button";
 
@@ -30,6 +29,7 @@ export function LoginForm({ role = "" }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [signUpHref, setSignUpHref] = useState("/register");
   const isAdmin = email.trim().toLowerCase() === ADMIN_EMAIL;
 
@@ -50,50 +50,32 @@ export function LoginForm({ role = "" }: LoginFormProps) {
   };
 
   const onGoogle = async () => {
-    const entered = email.trim().toLowerCase() || "you@gmail.com";
-    const saved = await getIntent();
-    const chosenRole = entered === ADMIN_EMAIL ? "admin" : saved.role || role || "client";
-    const dest = entered === ADMIN_EMAIL ? "/admin-panel" : saved.dest || homeFor(chosenRole);
-    storageSet("email", entered);
-    storageSet("googleFrom", saved.from || "login");
-    storageSet("googleDest", dest);
-    storageSet("role", chosenRole);
-    await saveIntent({ role: chosenRole, from: saved.from || "login", dest });
-    go("/authenticator");
+    setError("");
+    try {
+      const saved = await getIntent();
+      const chosenRole = saved.role || role || "client";
+      await startGoogleSignIn(chosenRole, saved.from || "login", saved.dest || homeFor(chosenRole));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Google sign-in failed");
+    }
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const entered = email.trim().toLowerCase();
-    if (!entered) return;
+    if (!entered || !password) return;
     setError("");
-    if (password) {
-      try {
-        const ids = entered === ADMIN_EMAIL ? ["admin-password", "password"] : ["password"];
-        let authenticated = false;
-        let lastError: Error | null = null;
-        for (const id of ids) {
-          try {
-            await authCallback(id, { email: entered, password, callbackUrl: "/" });
-            authenticated = true;
-            break;
-          } catch (caught) {
-            lastError = caught instanceof Error && caught.message !== "Request failed" ? caught : new Error("Unable to sign in");
-          }
-        }
-        if (!authenticated) throw lastError ?? new Error("Unable to sign in");
-        const session = await getSession();
-        const user = session.user;
-        const destination = homeFor(user?.role);
-        go(user?.mustSetup ? `/setup-password?dest=${encodeURIComponent(destination)}` : destination);
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Unable to sign in");
-      }
-      return;
+    setBusy(true);
+    try {
+      await signInWithPassword(entered, password);
+      const session = await getSession();
+      const user = session.user;
+      const destination = homeFor(user?.role);
+      go(user?.mustSetup ? `/setup-password?dest=${encodeURIComponent(destination)}` : destination);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to sign in");
+      setBusy(false);
     }
-    storageSet("email", entered);
-    storageSet("role", role || "client");
-    go("/otp?flow=login");
   };
 
   return (
@@ -109,23 +91,22 @@ export function LoginForm({ role = "" }: LoginFormProps) {
               <label htmlFor="e">Email</label>
             </div>
             <div className="fld" id="pwf">
-              <input id="p" name="p" type="password" placeholder=" " autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-              <label htmlFor="p" id="pl">{isAdmin ? "Admin password" : "Password (or use a code)"}</label>
+              <input id="p" name="p" type="password" placeholder=" " required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <label htmlFor="p" id="pl">{isAdmin ? "Admin password" : "Password"}</label>
             </div>
             <div className="row">
               <span />
               <Link href="/forgot-password" onClick={clearRecovery}>Forgot password?</Link>
             </div>
             <p className="msg" id="login-err" style={{ display: error ? "block" : "none" }}>{error}</p>
-            <button className="go" id="signin-btn" type="submit">
-              <span>{isAdmin ? "Sign In as Admin" : "Sign In"}</span>
+            <button className="go" id="signin-btn" type="submit" disabled={busy}>
+              <span>{busy ? "Signing in…" : isAdmin ? "Sign In as Admin" : "Sign In"}</span>
               <ArrowRightIcon />
             </button>
           </form>
           <div className="or"><span>Or continue with</span></div>
           <GoogleButton id="gbtn" onClick={onGoogle} />
           <div className="sw">Don&apos;t have an account? <Link href={signUpHref}>Sign up</Link></div>
-          <p className="hint" style={{ textAlign: "center", marginTop: 12 }}>Use your password, or leave it blank for a 6-digit email code.</p>
           <p className="fine"><LockIcon width={14} height={14} />Encrypted &amp; confidential</p>
         </div>
       </div>

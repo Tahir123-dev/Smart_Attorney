@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { queryValue } from "../../lib/client";
-import { AuthenticatorForm } from "../../components/auth/authenticator-form";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Authenticator — Smart Attorney",
-};
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-export default async function AuthenticatorPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const params = await searchParams;
-  return <AuthenticatorForm role={queryValue(params, "role")} />;
+// Two-step authenticator verification has been removed; sign-in is email + password (or Google).
+export default function AuthenticatorPage() {
+  redirect("/login");
 }

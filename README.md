@@ -10,7 +10,7 @@ Smart Attorney combines the **Next.js 16 + MongoDB** client/lawyer/admin platfor
 - **4.4 Multi-Agent Analysis:** LangGraph workflow with Analysis, Research, Drafting, and Critic citation-verification agents.
 - **4.5 Court Order Response:** Automated classification of civil/criminal/show-cause/FIR notices, Pakistani court-formatted draft reply generation, citation audit, and `.docx` export.
 - **4.6 Explainability Engine:** Deterministic XGBoost outcome alignment classifier + exact `shap.TreeExplainer` top-5 feature attributions and plain-English explanation.
-- **4.7 Lawyer Marketplace & Admin Verification:** NextAuth + OTP/TOTP 2FA, onboarding, admin Bar Council verification, lawyer discovery, inquiries, quotes, appointments, and case sharing.
+- **4.7 Lawyer Marketplace & Admin Verification:** NextAuth (email/password, Google OAuth, password-reset OTP), onboarding, admin Bar Council verification, lawyer discovery, inquiries, quotes, appointments, and case sharing.
 - **4.8 Real-Time Chat & AI Assistant:** SSE streaming P2P messaging, file attachments, `@ai` legal assistant, and local `faster-whisper` STT.
 
 ## Run with Docker Compose (Recommended)
