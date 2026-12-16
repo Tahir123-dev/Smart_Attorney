@@ -117,7 +117,18 @@ SEED_DATA = [
 
 
 async def seed() -> None:
-    print("Connecting to database and seeding legal corpus...")
+    jsonl_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "data", "processed", "corpus_chunks.jsonl")
+    )
+    if os.path.isfile(jsonl_path):
+        print(f"Found built legal corpus at {jsonl_path}; running batch ingestion...")
+        from pathlib import Path
+        from ingest_corpus import ingest
+
+        await ingest(jsonl_path=Path(jsonl_path))
+        return
+
+    print("Connecting to database and seeding fallback legal corpus...")
     rag = RAGPipeline()
 
     async with async_session_factory() as session:

@@ -64,19 +64,20 @@ class ProcessedDocument:
 class DocumentProcessor:
     """Module 4.1: High-throughput legal document processing and chunking engine."""
 
-    # Common Pakistani court section heading patterns
+    # Common Pakistani court section heading patterns (anchored to line start via re.MULTILINE)
     LEGAL_SECTION_PATTERNS = [
-        r"(?:IN\s+THE\s+COURT\s+OF[^\n]+)",
-        r"(?:IN\s+THE\s+HIGH\s+COURT[^\n]+)",
-        r"(?:IN\s+THE\s+SUPREME\s+COURT[^\n]+)",
-        r"(?:(?:BEFORE|IN)\s+THE\s+(?:HON'BLE|LEARNED)[^\n]+)",
-        r"(?:(?:VERSUS|VS\.?|V/S)[^\n]*)",
-        r"(?:(?:BRIEF\s+)?FACTS(?:\s+OF\s+THE\s+CASE)?[:\s\n])",
-        r"(?:GROUNDS(?:\s+OF\s+PETITION|\s+OF\s+APPEAL)?[:\s\n])",
-        r"(?:PRAYER(?:\s+CLAUSE)?[:\s\n])",
-        r"(?:RELIEF\s+SOUGHT[:\s\n])",
-        r"(?:ORDER\s+SHEET[:\s\n])",
-        r"(?:JUDGMENT|ORDER[:\s\n])",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?IN\s+THE\s+COURT\s+OF[^\n]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?IN\s+THE\s+HIGH\s+COURT[^\n]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?IN\s+THE\s+SUPREME\s+COURT[^\n]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?(?:BEFORE|IN)\s+THE\s+(?:HON'BLE|LEARNED)[^\n]*$",
+        r"^[ \t]*(?:VERSUS|VS\.?|V/S)[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?(?:BRIEF\s+)?FACTS(?:\s+OF\s+THE\s+CASE)?\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?GROUNDS(?:\s+OF\s+(?:PETITION|APPEAL))?\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?PRAYER(?:\s+CLAUSE)?\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?RELIEF\s+SOUGHT\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?ORDER\s+SHEET\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?(?:JUDGMENT|COURT\s+ORDER)\s*:?[ \t]*$",
+        r"^[ \t]*(?:#{1,3}[ \t]+)?ORDER\s*:[ \t]*$",
     ]
 
     def __init__(
@@ -213,17 +214,62 @@ class DocumentProcessor:
             needs_ocr=False,
         )
 
+    def _tail_overlap_text(self, text: str, overlap_tokens: int) -> str:
+        """Return at most `overlap_tokens` trailing tokens from `text` on a word boundary."""
+        if overlap_tokens <= 0 or not text:
+            return ""
+        words = text.split()
+        if not words:
+            return ""
+        # Start from at most overlap_tokens words and shrink until count_tokens fits
+        take = min(len(words), overlap_tokens)
+        while take > 0:
+            candidate = " ".join(words[-take:])
+            if count_tokens(candidate) <= overlap_tokens:
+                return candidate
+            take -= 1
+        return ""
+
     def _split_large_text(self, text: str, max_tokens: int, overlap_tokens: int) -> list[str]:
-        """Sliding-window split for text blocks exceeding token limits."""
+        """Token-bounded sliding-window split for text blocks exceeding `max_tokens`."""
         words = text.split()
         if not words:
             return []
+        max_tokens = max(1, max_tokens)
+        overlap_tokens = max(0, min(overlap_tokens, max_tokens - 1))
+
         sub_chunks: list[str] = []
-        step = max(1, max_tokens - overlap_tokens)
-        for i in range(0, len(words), step):
-            sub_chunk = " ".join(words[i : i + max_tokens])
-            if sub_chunk.strip():
-                sub_chunks.append(sub_chunk.strip())
+        n = len(words)
+        i = 0
+        while i < n:
+            # Binary search for the largest end index j > i with count_tokens <= max_tokens
+            lo, hi = i + 1, min(n, i + max_tokens * 2)
+            best = i + 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if count_tokens(" ".join(words[i:mid])) <= max_tokens:
+                    best = mid
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+
+            piece = " ".join(words[i:best]).strip()
+            if piece:
+                sub_chunks.append(piece)
+            if best >= n:
+                break
+
+            # Step backwards from `best` by at most `overlap_tokens` while ensuring forward progress
+            next_i = best
+            if overlap_tokens > 0:
+                back = 1
+                while best - back > i:
+                    if count_tokens(" ".join(words[best - back : best])) <= overlap_tokens:
+                        next_i = best - back
+                        back += 1
+                    else:
+                        break
+            i = max(next_i, i + 1)
         return sub_chunks
 
     def _chunk_legal_text(self, text: str, headings: list[str]) -> list[TextChunk]:
@@ -231,9 +277,9 @@ class DocumentProcessor:
         if not text:
             return []
 
-        # Step 1: Find all section boundaries using regex
+        # Step 1: Find all section boundaries using line-anchored regex (avoid mid-sentence splits)
         combined_pattern = "|".join(f"({pat})" for pat in self.LEGAL_SECTION_PATTERNS)
-        splits = [m.start() for m in re.finditer(combined_pattern, text, flags=re.IGNORECASE)]
+        splits = [m.start() for m in re.finditer(combined_pattern, text, flags=re.IGNORECASE | re.MULTILINE)]
 
         raw_sections: list[tuple[str, str]] = []
         if not splits:
@@ -324,9 +370,13 @@ class DocumentProcessor:
                             )
                         )
                         chunk_idx += 1
-                        # Maintain overlap: keep the last paragraph
-                        current_chunk_paras = [current_chunk_paras[-1], para]
-                        current_tokens = count_tokens(current_chunk_paras[0]) + p_tokens
+                        # Maintain capped overlap (<= chunk_overlap tokens) without exceeding chunk_size
+                        overlap_str = self._tail_overlap_text(current_chunk_paras[-1], self.chunk_overlap)
+                        if overlap_str and count_tokens(f"{overlap_str}\n\n{para}") <= self.chunk_size:
+                            current_chunk_paras = [overlap_str, para]
+                        else:
+                            current_chunk_paras = [para]
+                        current_tokens = count_tokens("\n\n".join(current_chunk_paras))
                     else:
                         current_chunk_paras.append(para)
                         current_tokens += p_tokens

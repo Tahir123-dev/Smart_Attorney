@@ -123,3 +123,45 @@ async def test_nlp_pipeline_classifies_sections() -> None:
     assert "FACTUAL_BACKGROUND" in section_names
     assert "LEGAL_GROUNDS" in section_names
     assert "PRAYER_RELIEF" in section_names
+
+
+def test_document_processor_does_not_split_mid_sentence() -> None:
+    processor = DocumentProcessor(chunk_size=120, chunk_overlap=20)
+    sample = (
+        "IN THE LAHORE HIGH COURT, LAHORE\n"
+        "Ali vs. State\n"
+        "FACTS:\n"
+        "The petitioner filed this suit in order to recover possession. "
+        "In accordance with Order 39 CPC, the plaintiff seeks interim relief.\n"
+        "PRAYER:\n"
+        "It is respectfully prayed that relief be granted."
+    )
+    chunks = processor._chunk_legal_text(sample, [])
+    facts_chunks = [c for c in chunks if "in order to recover possession" in c.content]
+    assert len(facts_chunks) == 1
+    assert "Order 39 CPC" in facts_chunks[0].content
+    # Inline "Ali vs. State" must stay in the cause title chunk, not create a separate "vs. State" chunk
+    assert any("Ali vs. State" in c.content for c in chunks)
+
+
+def test_document_processor_enforces_token_bounds_and_capped_overlap() -> None:
+    from app.utils.text_processing import count_tokens
+
+    processor = DocumentProcessor(chunk_size=60, chunk_overlap=12)
+    # 1. Single oversized paragraph
+    big_para = " ".join(f"section{i}" for i in range(180))
+    chunks = processor._chunk_legal_text(big_para, [])
+    assert len(chunks) >= 3
+    assert all(count_tokens(c.content) <= 60 for c in chunks)
+
+    # 2. Multi-paragraph section where each paragraph is ~45 tokens (45 + 45 > 60)
+    p1 = " ".join(f"alpha{i}" for i in range(45))
+    p2 = " ".join(f"beta{i}" for i in range(45))
+    p3 = " ".join(f"gamma{i}" for i in range(45))
+    multi = f"{p1}\n\n{p2}\n\n{p3}"
+    m_chunks = processor._chunk_legal_text(multi, [])
+    assert len(m_chunks) >= 3
+    assert all(count_tokens(c.content) <= 60 for c in m_chunks)
+    # Overlap between chunk 0 and chunk 1 should be capped (~12 tokens, not all 45 of p1)
+    assert "alpha44" in m_chunks[1].content
+    assert "alpha0" not in m_chunks[1].content
