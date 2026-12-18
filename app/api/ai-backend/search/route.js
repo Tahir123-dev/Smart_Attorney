@@ -14,6 +14,7 @@ export async function POST(request) {
 
   return proxyAiJson("/api/v1/search/", {
     method: "POST",
+    user,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       query: String(body.query).trim(),

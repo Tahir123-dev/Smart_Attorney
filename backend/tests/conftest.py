@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.database import get_db
 from app.main import create_app
 
@@ -87,6 +88,8 @@ def fake_db() -> FakeAsyncSession:
 @pytest.fixture
 def client(fake_db: FakeAsyncSession, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """FastAPI TestClient with mocked DB dependency and no-op lifespan."""
+    # Default tests run without requiring X-Internal-Api-Key unless explicitly tested
+    monkeypatch.setattr(settings, "INTERNAL_API_KEY", "")
     app = create_app()
 
     async def _override_get_db():

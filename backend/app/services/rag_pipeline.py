@@ -198,6 +198,29 @@ class RAGPipeline:
 
         return chunks
 
+    _SPARSE_STOPWORDS = frozenset({
+        "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "for", "from",
+        "has", "have", "how", "i", "if", "in", "is", "it", "me", "my", "of", "on",
+        "or", "our", "should", "that", "the", "their", "them", "this", "to", "under",
+        "us", "was", "we", "what", "when", "where", "which", "who", "will", "with", "you",
+    })
+
+    def _build_or_tsquery(self, query: str) -> str:
+        """Build a safe OR-joined PostgreSQL tsquery string (BM25-style partial matching)."""
+        raw_tokens = re.findall(r"[A-Za-z0-9]+", query.lower())
+        seen: set[str] = set()
+        terms: list[str] = []
+        for tok in raw_tokens:
+            if len(tok) < 2 or tok in self._SPARSE_STOPWORDS or tok in seen:
+                continue
+            seen.add(tok)
+            terms.append(tok)
+            if len(terms) >= 16:
+                break
+        if not terms:
+            terms = [tok for tok in raw_tokens if tok][:6]
+        return " | ".join(terms)
+
     async def _sparse_search(
         self,
         query: str,
@@ -205,9 +228,13 @@ class RAGPipeline:
         jurisdiction: str | None = None,
         doc_type: str | None = None,
     ) -> list[ScoredChunk]:
-        """Sparse lexical full-text search using PostgreSQL tsvector and ts_rank_cd."""
-        where_clauses = ["search_vector @@ plainto_tsquery('english', :query)"]
-        params: dict[str, Any] = {"query": query.strip(), "top_n": top_n}
+        """Sparse lexical full-text search using PostgreSQL tsvector (GIN) and OR-based ts_rank_cd."""
+        ts_expr = self._build_or_tsquery(query)
+        if not ts_expr:
+            return []
+
+        where_clauses = ["search_vector @@ to_tsquery('english', :ts_expr)"]
+        params: dict[str, Any] = {"ts_expr": ts_expr, "top_n": top_n}
 
         if jurisdiction:
             where_clauses.append("jurisdiction = :jurisdiction")
@@ -219,7 +246,7 @@ class RAGPipeline:
         where_sql = " AND ".join(where_clauses)
         sql = f"""
             SELECT id, citation, title, content, jurisdiction, doc_type, metadata,
-                   ts_rank_cd(search_vector, plainto_tsquery('english', :query)) as rank_score
+                   ts_rank_cd(search_vector, to_tsquery('english', :ts_expr), 32) as rank_score
             FROM legal_corpus_chunks
             WHERE {where_sql}
             ORDER BY rank_score DESC
@@ -261,20 +288,22 @@ class RAGPipeline:
         dense: list[ScoredChunk],
         sparse: list[ScoredChunk],
         k: int = 60,
+        dense_weight: float = 0.75,
+        sparse_weight: float = 0.25,
     ) -> list[ScoredChunk]:
-        """Merge ranked lists using Reciprocal Rank Fusion: RRF(d) = sum(1 / (k + rank))."""
+        """Merge ranked lists using weighted Reciprocal Rank Fusion."""
         rrf_scores: dict[str, float] = {}
         doc_map: dict[str, ScoredChunk] = {}
 
-        # Process dense ranks
+        # Process dense semantic ranks
         for rank, item in enumerate(dense, start=1):
             doc_map[item.id] = item
-            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + (1.0 / (k + rank))
+            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + (dense_weight / (k + rank))
 
-        # Process sparse ranks
+        # Process sparse lexical ranks
         for rank, item in enumerate(sparse, start=1):
             doc_map[item.id] = item
-            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + (1.0 / (k + rank))
+            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + (sparse_weight / (k + rank))
 
         # Apply jurisdiction priority weighting and re-sort by final boosted score
         fused: list[ScoredChunk] = []

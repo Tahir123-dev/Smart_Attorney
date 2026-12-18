@@ -14,6 +14,7 @@ export async function POST(request) {
 
   return proxyAiJson("/api/v1/analysis/", {
     method: "POST",
+    user,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ document_id: body.document_id }),
   })

@@ -11,7 +11,7 @@ export async function GET(_request, context) {
   if (!id) return Response.json({ error: "Missing reply id" }, { status: 400 })
 
   try {
-    const response = await fetchAiBackend(`/api/v1/court-order/${encodeURIComponent(id)}/docx`)
+    const response = await fetchAiBackend(`/api/v1/court-order/${encodeURIComponent(id)}/docx`, { user })
     if (!response.ok) {
       return Response.json({ error: "Unable to export DOCX" }, { status: response.status })
     }

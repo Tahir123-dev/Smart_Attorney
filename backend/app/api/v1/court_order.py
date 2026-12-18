@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import get_request_user_id, get_scoped_owner_id
 from app.database import get_db
 from app.models.chunk import DocumentChunk
 from app.models.court_order import CourtOrderReply
@@ -39,14 +40,20 @@ def _parse_uuid_or_400(value: str) -> uuid.UUID:
 )
 async def generate_court_order_reply(
     body: CourtOrderRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> CourtOrderReplyResponse:
     """Module 4.5: Generate and verify a Pakistani court-formatted reply."""
+    owner_id = get_scoped_owner_id(request)
+    record_owner_id = owner_id or get_request_user_id(request)
     order_text = (body.order_text or "").strip()
     doc_uuid = body.document_id
 
     if doc_uuid is not None:
-        doc_res = await db.execute(select(Document).where(Document.id == doc_uuid))
+        doc_stmt = select(Document).where(Document.id == doc_uuid)
+        if owner_id is not None:
+            doc_stmt = doc_stmt.where(Document.owner_user_id == owner_id)
+        doc_res = await db.execute(doc_stmt)
         doc = doc_res.scalar_one_or_none()
         if doc is None:
             raise HTTPException(
@@ -79,6 +86,7 @@ async def generate_court_order_reply(
 
     record = CourtOrderReply(
         document_id=doc_uuid,
+        owner_user_id=record_owner_id,
         order_type=generated.order_type,
         applicable_procedure=generated.applicable_procedure,
         issuing_court=generated.issuing_court,
@@ -110,10 +118,15 @@ async def generate_court_order_reply(
     include_in_schema=False,
 )
 async def list_court_order_replies(
+    request: Request,
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
 ) -> list[CourtOrderReplyResponse]:
-    stmt = select(CourtOrderReply).order_by(CourtOrderReply.created_at.desc()).limit(limit)
+    owner_id = get_scoped_owner_id(request)
+    stmt = select(CourtOrderReply)
+    if owner_id is not None:
+        stmt = stmt.where(CourtOrderReply.owner_user_id == owner_id)
+    stmt = stmt.order_by(CourtOrderReply.created_at.desc()).limit(limit)
     res = await db.execute(stmt)
     return [CourtOrderReplyResponse.model_validate(r) for r in res.scalars().all()]
 
@@ -125,10 +138,15 @@ async def list_court_order_replies(
 )
 async def get_court_order_reply(
     reply_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> CourtOrderReplyResponse:
+    owner_id = get_scoped_owner_id(request)
     rid = _parse_uuid_or_400(reply_id)
-    res = await db.execute(select(CourtOrderReply).where(CourtOrderReply.id == rid))
+    stmt = select(CourtOrderReply).where(CourtOrderReply.id == rid)
+    if owner_id is not None:
+        stmt = stmt.where(CourtOrderReply.owner_user_id == owner_id)
+    res = await db.execute(stmt)
     record = res.scalar_one_or_none()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Court order reply not found")
@@ -141,10 +159,15 @@ async def get_court_order_reply(
 )
 async def download_court_order_docx(
     reply_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    owner_id = get_scoped_owner_id(request)
     rid = _parse_uuid_or_400(reply_id)
-    res = await db.execute(select(CourtOrderReply).where(CourtOrderReply.id == rid))
+    stmt = select(CourtOrderReply).where(CourtOrderReply.id == rid)
+    if owner_id is not None:
+        stmt = stmt.where(CourtOrderReply.owner_user_id == owner_id)
+    res = await db.execute(stmt)
     record = res.scalar_one_or_none()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Court order reply not found")

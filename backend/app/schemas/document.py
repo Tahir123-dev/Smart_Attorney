@@ -22,6 +22,8 @@ class DocumentUploadResponse(BaseModel):
     id: uuid.UUID
     filename: str
     status: str
+    storage_backend: str = "local"
+    is_encrypted: bool = False
 
 
 class DocumentListItem(BaseModel):
@@ -35,6 +37,8 @@ class DocumentListItem(BaseModel):
     mime_type: str
     status: str
     page_count: int | None = None
+    storage_backend: str = "local"
+    is_encrypted: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -51,6 +55,8 @@ class DocumentDetail(BaseModel):
     status: str
     page_count: int | None = None
     upload_ip: str | None = None
+    storage_backend: str = "local"
+    is_encrypted: bool = False
     created_at: datetime
     updated_at: datetime
 

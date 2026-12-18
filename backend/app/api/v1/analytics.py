@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import get_request_user_id, get_scoped_owner_id
 from app.database import get_db
 from app.models.chunk import DocumentChunk
 from app.models.corpus import LegalCorpusChunk
@@ -45,15 +46,21 @@ def _parse_uuid_or_400(value: str) -> uuid.UUID:
 )
 async def explain_case_outcome(
     body: ExplainabilityRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> ExplainabilityResponse:
     """Module 4.6: Run XGBoost + SHAP TreeExplainer over a document or case summary."""
+    owner_id = get_scoped_owner_id(request)
+    record_owner_id = owner_id or get_request_user_id(request)
     text = (body.case_summary or "").strip()
     chunk_count = 0
     doc_uuid = body.document_id
 
     if doc_uuid is not None:
-        doc_res = await db.execute(select(Document).where(Document.id == doc_uuid))
+        doc_stmt = select(Document).where(Document.id == doc_uuid)
+        if owner_id is not None:
+            doc_stmt = doc_stmt.where(Document.owner_user_id == owner_id)
+        doc_res = await db.execute(doc_stmt)
         doc = doc_res.scalar_one_or_none()
         if doc is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
@@ -80,6 +87,7 @@ async def explain_case_outcome(
 
     record = ExplainabilityReport(
         document_id=doc_uuid,
+        owner_user_id=record_owner_id,
         predicted_probability=output.predicted_probability,
         risk_band=output.risk_band,
         base_value=output.base_value,
@@ -108,20 +116,32 @@ async def explain_case_outcome(
     summary="Get aggregate legal intelligence & SHAP analytics summary",
 )
 async def get_analytics_summary(
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalyticsSummaryResponse:
-    total_docs = (await db.execute(select(func.count(Document.id)))).scalar() or 0
-    analyzed_docs = (
-        await db.execute(
-            select(func.count(Document.id)).where(Document.status == DocumentStatus.ANALYZED)
-        )
-    ).scalar() or 0
+    owner_id = get_scoped_owner_id(request)
+
+    doc_count_stmt = select(func.count(Document.id))
+    analyzed_stmt = select(func.count(Document.id)).where(Document.status == DocumentStatus.ANALYZED)
+    reply_count_stmt = select(func.count(CourtOrderReply.id))
+    report_count_stmt = select(func.count(ExplainabilityReport.id))
+    avg_prob_stmt = select(func.avg(ExplainabilityReport.predicted_probability))
+    recent_stmt = select(ExplainabilityReport)
+
+    if owner_id is not None:
+        doc_count_stmt = doc_count_stmt.where(Document.owner_user_id == owner_id)
+        analyzed_stmt = analyzed_stmt.where(Document.owner_user_id == owner_id)
+        reply_count_stmt = reply_count_stmt.where(CourtOrderReply.owner_user_id == owner_id)
+        report_count_stmt = report_count_stmt.where(ExplainabilityReport.owner_user_id == owner_id)
+        avg_prob_stmt = avg_prob_stmt.where(ExplainabilityReport.owner_user_id == owner_id)
+        recent_stmt = recent_stmt.where(ExplainabilityReport.owner_user_id == owner_id)
+
+    total_docs = (await db.execute(doc_count_stmt)).scalar() or 0
+    analyzed_docs = (await db.execute(analyzed_stmt)).scalar() or 0
     total_corpus = (await db.execute(select(func.count(LegalCorpusChunk.id)))).scalar() or 0
-    total_replies = (await db.execute(select(func.count(CourtOrderReply.id)))).scalar() or 0
-    total_reports = (await db.execute(select(func.count(ExplainabilityReport.id)))).scalar() or 0
-    avg_prob = (
-        await db.execute(select(func.avg(ExplainabilityReport.predicted_probability)))
-    ).scalar()
+    total_replies = (await db.execute(reply_count_stmt)).scalar() or 0
+    total_reports = (await db.execute(report_count_stmt)).scalar() or 0
+    avg_prob = (await db.execute(avg_prob_stmt)).scalar()
 
     jur_rows = (
         await db.execute(
@@ -133,7 +153,7 @@ async def get_analytics_summary(
     jurisdiction_breakdown = {str(j): int(c) for j, c in jur_rows}
 
     recent_res = await db.execute(
-        select(ExplainabilityReport).order_by(ExplainabilityReport.created_at.desc()).limit(5)
+        recent_stmt.order_by(ExplainabilityReport.created_at.desc()).limit(5)
     )
     recent_reports = [
         {
@@ -169,12 +189,15 @@ async def get_analytics_summary(
     include_in_schema=False,
 )
 async def list_explainability_reports(
+    request: Request,
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
 ) -> list[ExplainabilityResponse]:
-    res = await db.execute(
-        select(ExplainabilityReport).order_by(ExplainabilityReport.created_at.desc()).limit(limit)
-    )
+    owner_id = get_scoped_owner_id(request)
+    stmt = select(ExplainabilityReport)
+    if owner_id is not None:
+        stmt = stmt.where(ExplainabilityReport.owner_user_id == owner_id)
+    res = await db.execute(stmt.order_by(ExplainabilityReport.created_at.desc()).limit(limit))
     return [ExplainabilityResponse.model_validate(r) for r in res.scalars().all()]
 
 
@@ -185,10 +208,15 @@ async def list_explainability_reports(
 )
 async def get_explainability_report(
     report_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> ExplainabilityResponse:
+    owner_id = get_scoped_owner_id(request)
     rid = _parse_uuid_or_400(report_id)
-    res = await db.execute(select(ExplainabilityReport).where(ExplainabilityReport.id == rid))
+    stmt = select(ExplainabilityReport).where(ExplainabilityReport.id == rid)
+    if owner_id is not None:
+        stmt = stmt.where(ExplainabilityReport.owner_user_id == owner_id)
+    res = await db.execute(stmt)
     record = res.scalar_one_or_none()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Explainability report not found")

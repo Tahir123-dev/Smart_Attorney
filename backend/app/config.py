@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/smart_attorney"
     REDIS_URL: str = "redis://localhost:6379/0"
     SECRET_KEY: str = "change-me-in-production"
+    INTERNAL_API_KEY: str = ""
 
     # ── External API keys ────────────────────────────────────────────────
     OPENAI_API_KEY: str = ""
@@ -27,10 +28,16 @@ class Settings(BaseSettings):
     AI_CHAT_MODEL: str = ""
     COHERE_API_KEY: str = ""
 
-    # ── File uploads ─────────────────────────────────────────────────────
+    # ── File uploads & encrypted object storage (MinIO / AWS S3) ─────────
     UPLOAD_DIR: str = "./uploads"
     MAX_FILE_SIZE_MB: int = 50
     ALLOWED_EXTENSIONS: str = ".pdf,.docx"
+    MINIO_ENDPOINT: str = ""
+    MINIO_ACCESS_KEY: str = ""
+    MINIO_SECRET_KEY: str = ""
+    MINIO_BUCKET: str = "smart-attorney-docs"
+    MINIO_REGION: str = "us-east-1"
+    STORAGE_ENCRYPTION_KEY: str = ""
 
     # ── Chunking & embeddings ────────────────────────────────────────────
     CHUNK_SIZE: int = 512

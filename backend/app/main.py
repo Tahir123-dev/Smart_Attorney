@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 
 import structlog
 from fastapi import FastAPI
+from sqlalchemy import text
 
 from app.config import settings
 from app.core.middleware import (
@@ -31,6 +32,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            # Idempotent schema upgrades for existing PostgreSQL volumes
+            for ddl in (
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS owner_user_id VARCHAR(128)",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_key VARCHAR(500)",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_backend VARCHAR(32) NOT NULL DEFAULT 'local'",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_encrypted BOOLEAN NOT NULL DEFAULT FALSE",
+                "CREATE INDEX IF NOT EXISTS ix_documents_owner_user_id ON documents (owner_user_id)",
+                "ALTER TABLE court_order_replies ADD COLUMN IF NOT EXISTS owner_user_id VARCHAR(128)",
+                "CREATE INDEX IF NOT EXISTS ix_court_order_replies_owner_user_id ON court_order_replies (owner_user_id)",
+                "ALTER TABLE explainability_reports ADD COLUMN IF NOT EXISTS owner_user_id VARCHAR(128)",
+                "CREATE INDEX IF NOT EXISTS ix_explainability_reports_owner_user_id ON explainability_reports (owner_user_id)",
+            ):
+                await conn.execute(text(ddl))
         logger.info("database_tables_verified")
         async with async_session_factory() as session:
             await ensure_corpus_seeded(session)

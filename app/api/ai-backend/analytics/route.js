@@ -9,8 +9,8 @@ export async function GET() {
 
   try {
     const [summaryRes, reportsRes] = await Promise.all([
-      fetchAiBackend("/api/v1/analytics/summary"),
-      fetchAiBackend("/api/v1/analytics/?limit=10"),
+      fetchAiBackend("/api/v1/analytics/summary", { user }),
+      fetchAiBackend("/api/v1/analytics/?limit=10", { user }),
     ])
 
     if (!summaryRes.ok) {
@@ -42,6 +42,7 @@ export async function POST(request) {
 
   return proxyAiJson("/api/v1/analytics/explain", {
     method: "POST",
+    user,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })

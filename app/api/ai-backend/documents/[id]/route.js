@@ -12,10 +12,10 @@ export async function GET(_request, context) {
 
   try {
     const [docRes, chunksRes, entitiesRes, analysisRes] = await Promise.all([
-      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}`),
-      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/chunks`),
-      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/entities`),
-      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/analysis`),
+      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}`, { user }),
+      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/chunks`, { user }),
+      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/entities`, { user }),
+      fetchAiBackend(`/api/v1/documents/${encodeURIComponent(id)}/analysis`, { user }),
     ])
 
     if (!docRes.ok) {
@@ -46,5 +46,5 @@ export async function DELETE(_request, context) {
   const { id } = await context.params
   if (!id) return Response.json({ error: "Missing document id" }, { status: 400 })
 
-  return proxyAiJson(`/api/v1/documents/${encodeURIComponent(id)}`, { method: "DELETE" })
+  return proxyAiJson(`/api/v1/documents/${encodeURIComponent(id)}`, { method: "DELETE", user })
 }

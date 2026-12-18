@@ -7,7 +7,7 @@ export async function GET() {
   const user = await requireAiBackendUser()
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 })
 
-  return proxyAiJson("/api/v1/court-order/")
+  return proxyAiJson("/api/v1/court-order/", { user })
 }
 
 export async function POST(request) {
@@ -24,6 +24,7 @@ export async function POST(request) {
 
   return proxyAiJson("/api/v1/court-order/generate", {
     method: "POST",
+    user,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })

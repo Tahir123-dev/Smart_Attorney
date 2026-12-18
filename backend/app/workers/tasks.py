@@ -20,6 +20,7 @@ from app.services.agent_system import AgentState, LegalAgentSystem
 from app.services.document_processor import DocumentProcessor
 from app.services.nlp_pipeline import NLPPipeline
 from app.services.rag_pipeline import RAGPipeline
+from app.services.storage_service import storage_service
 from app.workers.celery_app import celery_app
 
 logger = structlog.get_logger(__name__)
@@ -44,12 +45,16 @@ async def _async_process_document(document_id: str) -> None:
         await session.commit()
 
         try:
-            file_path = Path(settings.UPLOAD_DIR) / doc.filename
-            if not file_path.exists():
-                raise FileNotFoundError(f"File missing on disk: {file_path}")
+            storage_key = doc.storage_key or doc.filename
+            storage_backend = getattr(doc, "storage_backend", None) or "local"
+            suffix = Path(doc.original_filename or doc.filename).suffix.lower() or ".pdf"
 
-            # 2. Module 4.1: Process & Chunk
-            processed = await doc_processor.process_document(str(file_path), doc.mime_type)
+            # Fetch & decrypt from MinIO/S3 (or encrypted local fallback)
+            raw_bytes = await storage_service.read_document(storage_key, storage_backend)
+
+            # 2. Module 4.1: Process & Chunk inside auto-cleaned temp file
+            with storage_service.decrypted_temp_file(raw_bytes, suffix=suffix) as temp_path:
+                processed = await doc_processor.process_document(str(temp_path), doc.mime_type)
             doc.page_count = processed.page_count
 
             # 3. Store Chunks & Generate Embeddings

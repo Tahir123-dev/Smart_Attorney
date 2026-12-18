@@ -1,0 +1,232 @@
+[
+  {
+    "id": "Q01",
+    "query_type": "statutory",
+    "category": "Constitutional Law",
+    "query": "fundamental rights writ jurisdiction of High Court and constitutional remedies in Pakistan",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Constitution of Pakistan", "2022 CLC 789"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q02",
+    "query_type": "statutory",
+    "category": "Criminal Law (Substantive)",
+    "query": "criminal liability punishment offences abetment cheating under Pakistan Penal Code",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Pakistan Penal Code", "PPC 1860"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q03",
+    "query_type": "statutory",
+    "category": "Civil Procedure",
+    "query": "jurisdiction of civil courts decree res judicata stay of suit temporary injunction CPC",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Code of Civil Procedure", "CPC 1908", "PLD 2021 SC 456"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q04",
+    "query_type": "statutory",
+    "category": "Criminal Procedure",
+    "query": "criminal courts magistrate trial arrest bail powers under Code of Criminal Procedure",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Code of Criminal Procedure", "CrPC 1898", "2023 SCMR 1234"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q05",
+    "query_type": "statutory",
+    "category": "Law of Evidence",
+    "query": "admissibility of documentary evidence examination of witnesses confessions Qanun-e-Shahadat",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Qanun-e-Shahadat Order 1984"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q06",
+    "query_type": "statutory",
+    "category": "Equitable Relief",
+    "query": "specific performance of contract declaratory decree perpetual injunction Specific Relief Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Specific Relief Act 1877", "Specific Relief Act"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q07",
+    "query_type": "statutory",
+    "category": "Property Law",
+    "query": "sale mortgage lease gift of immovable property under Transfer of Property Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Transfer of Property Act 1882"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q08",
+    "query_type": "statutory",
+    "category": "Anti-Terrorism Law",
+    "query": "terrorism offences anti-terrorism court remand proscribed organizations Anti-Terrorism Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Anti-Terrorism Act 1997"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q09",
+    "query_type": "statutory",
+    "category": "Succession & Probate",
+    "query": "will probate letters of administration succession certificate estate distribution Succession Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Succession Act 1925"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q10",
+    "query_type": "statutory",
+    "category": "Trust Law",
+    "query": "creation of trust duties liabilities of trustee breach of trust beneficiary Trusts Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Trusts Act 1882"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q11",
+    "query_type": "statutory",
+    "category": "Banking & Finance Recovery",
+    "query": "banking court default in finance recovery suit customer financial institution ordinance",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": [
+      "Financial Institutions (Recovery of Finances) Ordinance 2001",
+      "Banking Companies Ordinance 1962"
+    ],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q12",
+    "query_type": "statutory",
+    "category": "Property Registration",
+    "query": "compulsory registration of immovable property sale deed sub-registrar Registration Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Registration Act 1908"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q13",
+    "query_type": "statutory",
+    "category": "Sale of Goods",
+    "query": "contract of sale of goods conditions warranties unpaid seller delivery Sale of Goods Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Sale of Goods Act 1930"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q14",
+    "query_type": "statutory",
+    "category": "Court Fees",
+    "query": "computation of court fees payable on plaint appeal memorandum valuation Court Fees Act",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Court Fees Act 1870"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q15",
+    "query_type": "statutory",
+    "category": "Arbitration Law",
+    "query": "arbitration agreement appointment of arbitrator setting aside award Arbitration Act 1940",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Arbitration Act 1940"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q16",
+    "query_type": "layman",
+    "category": "Layman: Contract Coercion",
+    "query": "someone forced me under threat to sign an unfair business agreement can I cancel it",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Contract Act 1872", "Specific Relief Act 1877"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q17",
+    "query_type": "layman",
+    "category": "Layman: Cyber Harassment",
+    "query": "someone hacked my online account stole my private photos and is blackmailing me on the internet",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Prevention of Electronic Crimes Act 2016", "Pakistan Penal Code"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q18",
+    "query_type": "layman",
+    "category": "Layman: Bounced Cheque",
+    "query": "a buyer gave me a bank cheque that bounced due to insufficient funds how do I recover money",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Negotiable Instruments Act 1881", "Pakistan Penal Code", "PPC 1860"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q19",
+    "query_type": "layman",
+    "category": "Layman: Child Custody",
+    "query": "parents are separated who gets legal guardianship and custody of a minor child and their property",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Guardians and Wards Act 1890", "Family Courts Act 1964"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q20",
+    "query_type": "layman",
+    "category": "Layman: Business Partnership",
+    "query": "my business partner is hiding firm profits and I want to dissolve our partnership firm",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Partnership Act 1932"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q21",
+    "query_type": "layman",
+    "category": "Layman: Tenant Eviction",
+    "query": "my landlord in Islamabad wants to evict me from my rented house without fair rent notice",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Islamabad Rent Restriction Ordinance 2001"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q22",
+    "query_type": "layman",
+    "category": "Layman: Filing Deadline",
+    "query": "how much time do I have before a civil lawsuit or appeal expires and becomes time barred",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Limitation Act 1908"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q23",
+    "query_type": "layman",
+    "category": "Layman: Divorce & Maintenance",
+    "query": "how does a wife file for divorce khula dower recovery and monthly maintenance in family court",
+    "jurisdiction_filter": null,
+    "relevant_citation_prefixes": ["Family Courts Act 1964", "Muslim Family Laws Ordinance 1961"],
+    "relevant_jurisdictions": ["PK"]
+  },
+  {
+    "id": "Q24",
+    "query_type": "persuasive",
+    "category": "Persuasive Authority (India)",
+    "query": "Supreme Court appeal constitutional jurisdiction special leave High Court judgment",
+    "jurisdiction_filter": "IN",
+    "relevant_citation_prefixes": ["195", "196", "197", "198", "199", "AIR"],
+    "relevant_keywords_any": ["appeal", "court", "constitution", "article", "jurisdiction", "judgment", "decree"],
+    "relevant_jurisdictions": ["IN"]
+  },
+  {
+    "id": "Q25",
+    "query_type": "persuasive",
+    "category": "Persuasive Authority (UK)",
+    "query": "breach of contract damages statutory interpretation appeal UK Supreme Court",
+    "jurisdiction_filter": "UK",
+    "relevant_citation_prefixes": ["[20", "[19"],
+    "relevant_keywords_any": ["contract", "damages", "appeal", "court", "statute", "duty", "liability", "law"],
+    "relevant_jurisdictions": ["UK"]
+  }
+]

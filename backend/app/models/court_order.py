@@ -24,6 +24,7 @@ class CourtOrderReply(Base):
         nullable=True,
         index=True,
     )
+    owner_user_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     order_type: Mapped[str] = mapped_column(String(64), nullable=False)
     applicable_procedure: Mapped[str] = mapped_column(String(255), nullable=False)
     issuing_court: Mapped[str | None] = mapped_column(String(255), nullable=True)

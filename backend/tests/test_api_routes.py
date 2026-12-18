@@ -22,9 +22,13 @@ def test_upload_rejects_unsupported_extension(client) -> None:
     assert resp.status_code == 415
 
 
-def test_upload_valid_docx_dispatches_celery(client, monkeypatch) -> None:
+def test_upload_valid_docx_dispatches_celery(client, monkeypatch, tmp_path) -> None:
     import io
     from docx import Document as DocxDoc
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "MINIO_ENDPOINT", "")
 
     buf = io.BytesIO()
     d = DocxDoc()
@@ -133,3 +137,68 @@ def test_analytics_explain_and_summary(client, fake_db) -> None:
     summary = sum_resp.json()
     assert summary["total_documents"] == 3
     assert summary["jurisdiction_breakdown"]["PK"] == 8
+
+
+def test_internal_api_key_and_user_id_isolation(client, fake_db, monkeypatch) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "INTERNAL_API_KEY", "test-secret-key")
+
+    # /health stays open for container healthchecks
+    assert client.get("/health").status_code == 200
+
+    # Missing or wrong internal key is rejected on /api/v1/*
+    assert client.get("/api/v1/documents/").status_code == 401
+    assert client.get("/api/v1/documents/", headers={"X-Internal-Api-Key": "wrong"}).status_code == 401
+
+    # Valid internal key without X-User-Id is rejected on user-scoped routes (non-admin)
+    assert client.get("/api/v1/documents/", headers={"X-Internal-Api-Key": "test-secret-key"}).status_code == 401
+
+    # Valid internal key + X-User-Id succeeds and scopes query
+    fake_db.queue_result(rows=[])
+    ok = client.get(
+        "/api/v1/documents/",
+        headers={"X-Internal-Api-Key": "test-secret-key", "X-User-Id": "user-a"},
+    )
+    assert ok.status_code == 200
+    assert ok.json() == []
+
+    # Admin role can query across users without X-User-Id
+    fake_db.queue_result(rows=[])
+    admin_ok = client.get(
+        "/api/v1/documents/",
+        headers={"X-Internal-Api-Key": "test-secret-key", "X-User-Role": "admin"},
+    )
+    assert admin_ok.status_code == 200
+
+
+def test_storage_service_encrypts_and_decrypts_round_trip(tmp_path, monkeypatch) -> None:
+    import asyncio
+    from app.config import settings
+    from app.services.storage_service import DocumentStorageService, _AESGCM_AVAILABLE
+
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "MINIO_ENDPOINT", "")
+    monkeypatch.setattr(settings, "STORAGE_ENCRYPTION_KEY", "unit-test-aes256-key")
+
+    svc = DocumentStorageService()
+    original = b"PK\x03\x04CONFIDENTIAL_PAKISTANI_LEGAL_PETITION"
+    stored = asyncio.run(svc.save_document("sample.docx", original, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+
+    assert stored.storage_backend == "local"
+    raw_on_disk = (tmp_path / stored.storage_key).read_bytes()
+    if _AESGCM_AVAILABLE:
+        assert stored.is_encrypted is True
+        assert raw_on_disk.startswith(b"SAENC1")
+        assert b"CONFIDENTIAL_PAKISTANI_LEGAL_PETITION" not in raw_on_disk
+    else:
+        assert stored.is_encrypted is False
+
+    decrypted = asyncio.run(svc.read_document(stored.storage_key, stored.storage_backend))
+    assert decrypted == original
+
+    # Decrypted temp file helper cleans up automatically
+    with svc.decrypted_temp_file(decrypted, suffix=".docx") as temp_path:
+        assert temp_path.is_file()
+        assert temp_path.read_bytes() == original
+    assert not temp_path.exists()

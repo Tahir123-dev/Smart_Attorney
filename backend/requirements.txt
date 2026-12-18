@@ -8,6 +8,8 @@ python-multipart
 celery[redis]
 redis
 aiofiles
+boto3
+cryptography
 python-jose[cryptography]
 passlib[bcrypt]
 httpx

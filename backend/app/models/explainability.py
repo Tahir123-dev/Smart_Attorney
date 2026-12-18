@@ -24,6 +24,7 @@ class ExplainabilityReport(Base):
         nullable=True,
         index=True,
     )
+    owner_user_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     predicted_probability: Mapped[float] = mapped_column(Float, nullable=False)
     risk_band: Mapped[str] = mapped_column(String(32), nullable=False)
     base_value: Mapped[float] = mapped_column(Float, nullable=False)

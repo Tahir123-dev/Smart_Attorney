@@ -42,6 +42,16 @@ def test_rag_rrf_prioritizes_pakistani_binding_authority() -> None:
     assert fused[0].score > fused[1].score
 
 
+def test_rag_or_tsquery_strips_stopwords_and_punctuation() -> None:
+    rag = RAGPipeline()
+    expr = rag._build_or_tsquery("What is the punishment for cheating under Section 420 P.P.C.?")
+    assert " | " in expr
+    assert "cheating" in expr
+    assert "420" in expr
+    assert "what" not in expr.split(" | ")
+    assert "the" not in expr.split(" | ")
+
+
 @pytest.mark.asyncio
 async def test_agent_system_critic_quarantines_unverified_citations() -> None:
     class StubRAG:

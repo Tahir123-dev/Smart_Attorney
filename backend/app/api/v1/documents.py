@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.security import validate_file
+from app.core.security import get_request_user_id, get_scoped_owner_id, validate_file
 from app.database import get_db
 from app.models.analysis import AnalysisResult
 from app.models.chunk import DocumentChunk
@@ -26,6 +26,7 @@ from app.schemas.document import (
     DocumentUploadResponse,
     LegalEntitySchema,
 )
+from app.services.storage_service import storage_service
 from app.utils.validators import validate_file_extension, validate_uuid
 from app.workers.celery_app import celery_app
 
@@ -45,6 +46,29 @@ def parse_uuid_or_400(value: str) -> uuid.UUID:
         )
 
 
+def _owner_filter(owner_id: str | None):
+    """Return SQLAlchemy predicate restricting Document rows to owner_id when scoped."""
+    if owner_id is None:
+        return True
+    return Document.owner_user_id == owner_id
+
+
+async def _get_owned_document_or_404(
+    db: AsyncSession, doc_uuid: uuid.UUID, owner_id: str | None
+) -> Document:
+    stmt = select(Document).where(Document.id == doc_uuid)
+    if owner_id is not None:
+        stmt = stmt.where(Document.owner_user_id == owner_id)
+    result = await db.execute(stmt)
+    doc = result.scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        )
+    return doc
+
+
 # ── POST /documents/upload ───────────────────────────────────────────────
 
 
@@ -59,7 +83,9 @@ async def upload_document(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> DocumentUploadResponse:
-    """Accept a multipart file upload, validate, persist, and dispatch processing."""
+    """Accept a multipart file upload, validate, encrypt/persist (MinIO or local), and dispatch processing."""
+    # Enforce user scoping when INTERNAL_API_KEY is active
+    owner_id = get_scoped_owner_id(request) or get_request_user_id(request)
 
     # ── Extension check ──────────────────────────────────────────────
     original_name = file.filename or "unnamed"
@@ -72,21 +98,16 @@ async def upload_document(
     # ── Magic-byte & size validation ─────────────────────────────────
     file_data = await validate_file(file, settings.max_file_size_bytes)
 
-    # ── Persist to disk with UUID filename ───────────────────────────
+    # ── Determine MIME type ──────────────────────────────────────────
     ext = Path(original_name).suffix.lower()
     safe_name = f"{uuid.uuid4()}{ext}"
-    upload_dir = Path(settings.UPLOAD_DIR)
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    dest = upload_dir / safe_name
-
-    async with aiofiles.open(dest, "wb") as f:
-        await f.write(file_data)
-
-    # ── Determine MIME type ──────────────────────────────────────────
     mime_type = file.content_type or (
         "application/pdf" if ext == ".pdf" else
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
+
+    # ── Encrypt & store in MinIO/S3 (or encrypted local fallback) ────
+    stored = await storage_service.save_document(safe_name, file_data, mime_type)
 
     # ── Create DB record ─────────────────────────────────────────────
     client_ip = request.client.host if request.client else None
@@ -97,6 +118,10 @@ async def upload_document(
         mime_type=mime_type,
         status=DocumentStatus.PENDING,
         upload_ip=client_ip,
+        owner_user_id=owner_id,
+        storage_key=stored.storage_key,
+        storage_backend=stored.storage_backend,
+        is_encrypted=stored.is_encrypted,
     )
     db.add(doc)
     await db.commit()  # commit immediately before queuing Celery task to prevent race conditions
@@ -105,8 +130,11 @@ async def upload_document(
     logger.info(
         "document_uploaded",
         document_id=str(doc.id),
+        owner_user_id=owner_id,
         original_filename=original_name,
         size_bytes=len(file_data),
+        storage_backend=stored.storage_backend,
+        is_encrypted=stored.is_encrypted,
     )
 
     # ── Dispatch Celery task ─────────────────────────────────────────
@@ -119,6 +147,8 @@ async def upload_document(
         id=doc.id,
         filename=safe_name,
         status=doc.status.value,
+        storage_backend=stored.storage_backend,
+        is_encrypted=stored.is_encrypted,
     )
 
 
@@ -133,21 +163,21 @@ async def upload_document(
 @router.get(
     "/",
     response_model=list[DocumentListItem],
-    summary="List all documents with pagination",
+    summary="List documents owned by the caller with pagination",
 )
 async def list_documents(
+    request: Request,
     limit: int = 20,
     offset: int = 0,
     page: int | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> list[DocumentListItem]:
+    owner_id = get_scoped_owner_id(request)
     actual_offset = (page - 1) * limit if page is not None and page > 0 else offset
-    stmt = (
-        select(Document)
-        .order_by(Document.created_at.desc())
-        .limit(limit)
-        .offset(actual_offset)
-    )
+    stmt = select(Document)
+    if owner_id is not None:
+        stmt = stmt.where(Document.owner_user_id == owner_id)
+    stmt = stmt.order_by(Document.created_at.desc()).limit(limit).offset(actual_offset)
     result = await db.execute(stmt)
     documents = result.scalars().all()
     return [DocumentListItem.model_validate(d) for d in documents]
@@ -163,17 +193,12 @@ async def list_documents(
 )
 async def get_document(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> DocumentDetail:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
-
-    result = await db.execute(select(Document).where(Document.id == doc_uuid))
-    doc = result.scalar_one_or_none()
-    if doc is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found",
-        )
+    doc = await _get_owned_document_or_404(db, doc_uuid, owner_id)
 
     # Aggregate counts
     chunks_count_result = await db.execute(
@@ -199,9 +224,13 @@ async def get_document(
 )
 async def get_document_chunks(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> list[DocumentChunkSchema]:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
+    if owner_id is not None:
+        await _get_owned_document_or_404(db, doc_uuid, owner_id)
     stmt = select(DocumentChunk).where(DocumentChunk.document_id == doc_uuid).order_by(DocumentChunk.chunk_index)
     result = await db.execute(stmt)
     chunks = result.scalars().all()
@@ -218,9 +247,13 @@ async def get_document_chunks(
 )
 async def get_document_entities(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> list[LegalEntitySchema]:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
+    if owner_id is not None:
+        await _get_owned_document_or_404(db, doc_uuid, owner_id)
     stmt = select(LegalEntity).where(LegalEntity.document_id == doc_uuid).order_by(LegalEntity.created_at)
     result = await db.execute(stmt)
     entities = result.scalars().all()
@@ -249,13 +282,16 @@ async def get_document_entities(
 )
 async def get_document_status(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> DocumentStatusSchema:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
 
-    result = await db.execute(
-        select(Document.id, Document.status).where(Document.id == doc_uuid)
-    )
+    stmt = select(Document.id, Document.status).where(Document.id == doc_uuid)
+    if owner_id is not None:
+        stmt = stmt.where(Document.owner_user_id == owner_id)
+    result = await db.execute(stmt)
     row = result.one_or_none()
     if row is None:
         raise HTTPException(
@@ -276,9 +312,13 @@ async def get_document_status(
 )
 async def get_document_analysis(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalysisResponse:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
+    if owner_id is not None:
+        await _get_owned_document_or_404(db, doc_uuid, owner_id)
 
     stmt = (
         select(AnalysisResult)
@@ -307,17 +347,13 @@ async def get_document_analysis(
 )
 async def delete_document(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> None:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
-
-    result = await db.execute(select(Document).where(Document.id == doc_uuid))
-    doc = result.scalar_one_or_none()
-    if doc is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found",
-        )
+    doc = await _get_owned_document_or_404(db, doc_uuid, owner_id)
 
     doc.status = DocumentStatus.FAILED  # soft-delete marker
-    logger.info("document_soft_deleted", document_id=str(doc_uuid))
+    await db.commit()
+    logger.info("document_soft_deleted", document_id=str(doc_uuid), owner_user_id=owner_id)

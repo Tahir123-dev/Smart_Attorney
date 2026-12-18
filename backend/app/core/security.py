@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+import hmac
 import html
 import io
 import re
@@ -19,6 +20,8 @@ except ImportError:
         fitz = None
 
 from fastapi import HTTPException, Request, UploadFile, status
+
+from app.config import settings
 
 # ── PDF / DOCX magic bytes ───────────────────────────────────────────────
 _PDF_MAGIC = b"%PDF"
@@ -152,3 +155,51 @@ def rate_limit(
         return wrapper
 
     return decorator
+
+
+# ── Service-to-service auth & multi-tenant user isolation ────────────────
+
+
+async def verify_internal_api_key(request: Request) -> None:
+    """Enforce shared X-Internal-Api-Key when INTERNAL_API_KEY is configured."""
+    expected = settings.INTERNAL_API_KEY.strip()
+    if not expected:
+        return
+    provided = request.headers.get("X-Internal-Api-Key", "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing internal API key.",
+        )
+
+
+def get_request_user_id(request: Request) -> str | None:
+    """Return the authenticated caller's user ID forwarded by Next.js (if any)."""
+    raw = request.headers.get("X-User-Id", "").strip()
+    return raw[:128] if raw else None
+
+
+def is_admin_request(request: Request) -> bool:
+    """Return True if the forwarded caller role is 'admin'."""
+    return request.headers.get("X-User-Role", "").strip().lower() == "admin"
+
+
+def get_scoped_owner_id(request: Request) -> str | None:
+    """Resolve owner_user_id for multi-tenant query scoping.
+
+    - Admins see across tenants (returns None).
+    - Regular users with X-User-Id are strictly scoped to their own user_id.
+    - When INTERNAL_API_KEY is enforced, non-admin calls to user-owned routes
+      must supply X-User-Id (prevents accidental unscoped reads/writes).
+    """
+    if is_admin_request(request):
+        return None
+    user_id = get_request_user_id(request)
+    if user_id:
+        return user_id
+    if settings.INTERNAL_API_KEY.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="X-User-Id header is required for user-scoped resources.",
+        )
+    return None

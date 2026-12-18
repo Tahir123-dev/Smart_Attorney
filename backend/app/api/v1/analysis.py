@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import get_scoped_owner_id
 from app.database import get_db
 from app.models.analysis import AnalysisResult, AnalysisStatus
 from app.models.document import Document, DocumentStatus
@@ -51,14 +52,17 @@ def parse_uuid_or_400(value: str) -> uuid.UUID:
 )
 async def create_analysis(
     body: AnalysisRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalysisResponse:
-    """Verify document is EXTRACTED or ANALYZED, create AnalysisResult, dispatch task."""
+    """Verify document is owned by caller and EXTRACTED/ANALYZED, create AnalysisResult, dispatch task."""
+    owner_id = get_scoped_owner_id(request)
 
     # ── Verify document exists and is ready ──────────────────────────
-    result = await db.execute(
-        select(Document).where(Document.id == body.document_id)
-    )
+    stmt = select(Document).where(Document.id == body.document_id)
+    if owner_id is not None:
+        stmt = stmt.where(Document.owner_user_id == owner_id)
+    result = await db.execute(stmt)
     doc = result.scalar_one_or_none()
     if doc is None:
         raise HTTPException(
@@ -108,16 +112,20 @@ async def create_analysis(
 )
 async def get_analysis_by_document(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalysisResponse:
+    owner_id = get_scoped_owner_id(request)
     doc_uuid = parse_uuid_or_400(document_id)
 
     stmt = (
         select(AnalysisResult)
+        .join(Document, AnalysisResult.document_id == Document.id)
         .where(AnalysisResult.document_id == doc_uuid)
-        .order_by(AnalysisResult.created_at.desc())
-        .limit(1)
     )
+    if owner_id is not None:
+        stmt = stmt.where(Document.owner_user_id == owner_id)
+    stmt = stmt.order_by(AnalysisResult.created_at.desc()).limit(1)
     result = await db.execute(stmt)
     analysis = result.scalar_one_or_none()
     if analysis is None:
@@ -139,13 +147,18 @@ async def get_analysis_by_document(
 )
 async def get_analysis(
     analysis_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalysisResponse:
+    owner_id = get_scoped_owner_id(request)
     aid = parse_uuid_or_400(analysis_id)
 
-    result = await db.execute(
-        select(AnalysisResult).where(AnalysisResult.id == aid)
-    )
+    stmt = select(AnalysisResult).where(AnalysisResult.id == aid)
+    if owner_id is not None:
+        stmt = stmt.join(Document, AnalysisResult.document_id == Document.id).where(
+            Document.owner_user_id == owner_id
+        )
+    result = await db.execute(stmt)
     analysis = result.scalar_one_or_none()
     if analysis is None:
         raise HTTPException(
@@ -166,15 +179,20 @@ async def get_analysis(
 )
 async def get_analysis_status(
     analysis_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> AnalysisStatusSchema:
+    owner_id = get_scoped_owner_id(request)
     aid = parse_uuid_or_400(analysis_id)
 
-    result = await db.execute(
-        select(AnalysisResult.id, AnalysisResult.status).where(
-            AnalysisResult.id == aid
-        )
+    stmt = select(AnalysisResult.id, AnalysisResult.status).where(
+        AnalysisResult.id == aid
     )
+    if owner_id is not None:
+        stmt = stmt.join(Document, AnalysisResult.document_id == Document.id).where(
+            Document.owner_user_id == owner_id
+        )
+    result = await db.execute(stmt)
     row = result.one_or_none()
     if row is None:
         raise HTTPException(

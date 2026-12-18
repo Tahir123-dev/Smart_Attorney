@@ -50,6 +50,27 @@ services:
     networks:
       - smart-attorney-net
 
+  minio:
+    image: pgsty/minio:latest
+    container_name: smart-attorney-minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin123}
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smart-attorney-net
+
   backend:
     image: smart-attorney-backend:latest
     build:
@@ -64,6 +85,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     env_file:
       - path: .env.local
         required: false
@@ -71,7 +94,13 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-smart_attorney}
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${BACKEND_SECRET_KEY:-smart-attorney-docker-secret}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-smart-attorney-internal-key}
       UPLOAD_DIR: /app/uploads
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin123}
+      MINIO_BUCKET: ${MINIO_BUCKET:-smart-attorney-docs}
+      STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:-smart-attorney-aes256-storage-key}
     volumes:
       - backend-uploads:/app/uploads
     command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
@@ -92,6 +121,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
       backend:
         condition: service_healthy
     env_file:
@@ -101,7 +132,13 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-smart_attorney}
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${BACKEND_SECRET_KEY:-smart-attorney-docker-secret}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-smart-attorney-internal-key}
       UPLOAD_DIR: /app/uploads
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin123}
+      MINIO_BUCKET: ${MINIO_BUCKET:-smart-attorney-docs}
+      STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:-smart-attorney-aes256-storage-key}
     volumes:
       - backend-uploads:/app/uploads
     command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2 -Q celery,document_processing,analysis
@@ -130,6 +167,7 @@ services:
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-smart-attorney-nextauth-secret}
       MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/smartattorney}
       AI_BACKEND_URL: http://backend:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-smart-attorney-internal-key}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/api/ai-backend/health"]
       interval: 20s
@@ -142,6 +180,7 @@ volumes:
   mongo-data:
   postgres-data:
   backend-uploads:
+  minio-data:
 
 networks:
   smart-attorney-net:

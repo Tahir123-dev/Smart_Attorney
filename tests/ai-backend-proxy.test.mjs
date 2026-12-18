@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   extractFastApiError,
+  getAiBackendHeaders,
   getAiBackendUrl,
   proxyAiJson,
 } from "../lib/ai-backend-core.mjs";
@@ -117,4 +118,47 @@ test("@ai mention parsing and Pakistani legal RAG prompt grounding", () => {
   const offlineReply = buildOfflineRagReply("bail Section 497", hits);
   assert.match(offlineReply, /2023 SCMR 1234/);
   assert.match(offlineReply, /AI_API_KEY/);
+});
+
+test("getAiBackendHeaders and proxyAiJson forward internal key and user identity", async () => {
+  const origFetch = globalThis.fetch;
+  const prevUrl = process.env.AI_BACKEND_URL;
+  const prevKey = process.env.INTERNAL_API_KEY;
+  process.env.AI_BACKEND_URL = "http://ai-test.local:8000";
+  process.env.INTERNAL_API_KEY = "shared-secret";
+
+  try {
+    const hdrs = getAiBackendHeaders(
+      { id: "user-42", email: "ali@example.com", role: "user" },
+      { "Content-Type": "application/json" }
+    );
+    assert.equal(hdrs["X-Internal-Api-Key"], "shared-secret");
+    assert.equal(hdrs["X-User-Id"], "user-42");
+    assert.equal(hdrs["X-User-Role"], "user");
+    assert.equal(hdrs["Content-Type"], "application/json");
+
+    let capturedInit = null;
+    globalThis.fetch = async (_url, init) => {
+      capturedInit = init;
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const res = await proxyAiJson("/api/v1/documents/", {
+      user: { id: "user-42", role: "lawyer" },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(capturedInit.headers["X-Internal-Api-Key"], "shared-secret");
+    assert.equal(capturedInit.headers["X-User-Id"], "user-42");
+    assert.equal(capturedInit.headers["X-User-Role"], "lawyer");
+    assert.equal("user" in capturedInit, false);
+  } finally {
+    globalThis.fetch = origFetch;
+    if (prevUrl === undefined) delete process.env.AI_BACKEND_URL;
+    else process.env.AI_BACKEND_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.INTERNAL_API_KEY;
+    else process.env.INTERNAL_API_KEY = prevKey;
+  }
 });

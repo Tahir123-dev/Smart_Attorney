@@ -9,7 +9,7 @@ export async function GET(request) {
 
   const limit = Number(request?.nextUrl?.searchParams?.get("limit") || 25)
   const page = Number(request?.nextUrl?.searchParams?.get("page") || 1)
-  return proxyAiJson(`/api/v1/documents/?limit=${Math.min(100, Math.max(1, limit))}&page=${Math.max(1, page)}`)
+  return proxyAiJson(`/api/v1/documents/?limit=${Math.min(100, Math.max(1, limit))}&page=${Math.max(1, page)}`, { user })
 }
 
 export async function POST(request) {
@@ -29,6 +29,7 @@ export async function POST(request) {
     const response = await fetchAiBackend("/api/v1/documents/upload", {
       method: "POST",
       body: forward,
+      user,
       timeoutMs: 60000,
     })
 

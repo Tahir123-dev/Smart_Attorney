@@ -10,5 +10,5 @@ export async function GET(_request, context) {
   const { id } = await context.params
   if (!id) return Response.json({ error: "Missing analysis id" }, { status: 400 })
 
-  return proxyAiJson(`/api/v1/analysis/${encodeURIComponent(id)}`)
+  return proxyAiJson(`/api/v1/analysis/${encodeURIComponent(id)}`, { user })
 }

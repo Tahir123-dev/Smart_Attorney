@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.analysis import router as analysis_router
 from app.api.v1.court_order import router as court_order_router
 from app.api.v1.documents import router as documents_router
 from app.api.v1.search import router as search_router
+from app.core.security import verify_internal_api_key
 
-api_router = APIRouter()
+api_router = APIRouter(dependencies=[Depends(verify_internal_api_key)])
 
 api_router.include_router(documents_router, prefix="/documents", tags=["documents"])
 api_router.include_router(analysis_router, prefix="/analysis", tags=["analysis"])
