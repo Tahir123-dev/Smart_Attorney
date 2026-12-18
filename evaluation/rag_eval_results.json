@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T13:08:59.114437+00:00",
-  "api_url": "http://localhost:8000",
+  "generated_at": "2026-12-18T16:11:37.862300+00:00",
+  "api_url": "http://127.0.0.1:8000",
   "embedding_model": "gemini-embedding-001",
   "embedding_dimensions": 1536,
   "corpus_stats": {
@@ -24,28 +24,28 @@
     },
     "sparse_only": {
       "queries": 25,
-      "precision_at_10": 0.604,
-      "precision_at_5": 0.616,
-      "mrr_at_10": 0.6763,
-      "hit_at_1": 0.56,
-      "hit_at_5": 0.84,
-      "hit_at_10": 0.88
+      "precision_at_10": 0.848,
+      "precision_at_5": 0.848,
+      "mrr_at_10": 0.9457,
+      "hit_at_1": 0.92,
+      "hit_at_5": 0.96,
+      "hit_at_10": 1.0
     },
     "hybrid_rrf_db": {
       "queries": 25,
-      "precision_at_10": 0.932,
-      "precision_at_5": 0.944,
-      "mrr_at_10": 0.98,
-      "hit_at_1": 0.96,
+      "precision_at_10": 0.956,
+      "precision_at_5": 0.976,
+      "mrr_at_10": 1.0,
+      "hit_at_1": 1.0,
       "hit_at_5": 1.0,
       "hit_at_10": 1.0
     },
     "hybrid_api": {
       "queries": 25,
-      "precision_at_10": 0.932,
-      "precision_at_5": 0.944,
-      "mrr_at_10": 0.98,
-      "hit_at_1": 0.96,
+      "precision_at_10": 0.96,
+      "precision_at_5": 0.976,
+      "mrr_at_10": 1.0,
+      "hit_at_1": 1.0,
       "hit_at_5": 1.0,
       "hit_at_10": 1.0
     }
@@ -53,7 +53,7 @@
   "by_query_type": {
     "statutory": {
       "queries": 15,
-      "precision_at_10": 0.9533,
+      "precision_at_10": 0.9667,
       "precision_at_5": 0.9733,
       "mrr_at_10": 1.0,
       "hit_at_1": 1.0,
@@ -62,10 +62,10 @@
     },
     "layman": {
       "queries": 8,
-      "precision_at_10": 0.875,
-      "precision_at_5": 0.875,
-      "mrr_at_10": 0.9375,
-      "hit_at_1": 0.875,
+      "precision_at_10": 0.9375,
+      "precision_at_5": 0.975,
+      "mrr_at_10": 1.0,
+      "hit_at_1": 1.0,
       "hit_at_5": 1.0,
       "hit_at_10": 1.0
     },
@@ -80,17 +80,19 @@
     }
   },
   "latency_ms": {
-    "mean_ms": 1172.5,
-    "median_ms": 1088.4,
-    "p95_ms": 1644.4,
-    "min_ms": 790.7,
-    "max_ms": 1667.4
+    "mean_ms": 1292.0,
+    "median_ms": 1126.4,
+    "p95_ms": 1845.8,
+    "min_ms": 814.9,
+    "max_ms": 3248.3
   },
   "e2e_upload_benchmark": {
     "status": "EXTRACTED",
-    "upload_ms": 377.3,
-    "total_extract_seconds": 9.2,
-    "under_45s_target": true,
+    "upload_ms": 1988.2,
+    "total_extract_seconds": 14.17,
+    "report_status": "RUNNING",
+    "total_report_seconds": 45.16,
+    "under_45s_target": false,
     "storage_backend": "minio",
     "is_encrypted": true,
     "chunks_count": 4,
@@ -99,8 +101,8 @@
   "per_query_api": [
     {
       "returned": 10,
-      "relevant_at_10": 10,
-      "precision_at_10": 1.0,
+      "relevant_at_10": 9,
+      "precision_at_10": 0.9,
       "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
@@ -110,71 +112,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 6–7",
+          "citation": "Constitution of Pakistan 1973, Article 199",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 199",
-          "score": 0.7795,
+          "citation": "Constitution of Pakistan 1973, Article 6–7",
+          "score": 0.9839,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "2022 CLC 789",
-          "score": 0.7547,
+          "citation": "Constitution of Pakistan 1973, Article 8 (Part 1)",
+          "score": 0.9281,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 13–17",
-          "score": 0.743,
+          "citation": "2022 CLC 789",
+          "score": 0.9268,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 8 (Part 1)",
-          "score": 0.7315,
+          "citation": "Constitution of Pakistan 1973, Article 10 (Part 2)",
+          "score": 0.815,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 24 (Part 2)",
-          "score": 0.7204,
-          "relevant": true
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 14 (Part 8)",
+          "score": 0.8068,
+          "relevant": false
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 18–20",
-          "score": 0.7097,
+          "citation": "Constitution of Pakistan 1973, Article 2A–3",
+          "score": 0.7897,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 4–5",
-          "score": 0.6992,
+          "citation": "Constitution of Pakistan 1973, Article 31–37",
+          "score": 0.7681,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 10A–13",
-          "score": 0.6891,
+          "citation": "Constitution of Pakistan 1973, Preamble (Part 1)",
+          "score": 0.7437,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Constitution of Pakistan 1973, Article 10 (Part 1)",
-          "score": 0.6793,
+          "citation": "Constitution of Pakistan 1973, Article 13–17",
+          "score": 0.7148,
           "relevant": true
         }
       ],
@@ -182,7 +184,8 @@
       "query_type": "statutory",
       "category": "Constitutional Law",
       "query": "fundamental rights writ jurisdiction of High Court and constitutional remedies in Pakistan",
-      "latency_ms": 1262.5
+      "retrieval_mode": "hybrid",
+      "latency_ms": 3248.3
     },
     {
       "returned": 10,
@@ -204,64 +207,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 114–115",
-          "score": 0.9642,
+          "citation": "Pakistan Penal Code 1860, Section 108 (Part 3)",
+          "score": 0.944,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 109",
-          "score": 0.9614,
+          "citation": "Pakistan Penal Code 1860, Section 114–115",
+          "score": 0.9385,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 108 (Part 3)",
-          "score": 0.9591,
+          "citation": "Pakistan Penal Code 1860, Section 109",
+          "score": 0.9242,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 108 (Part 2)",
-          "score": 0.8903,
+          "citation": "Pakistan Penal Code 1860, Section 111 (Part 1)",
+          "score": 0.9079,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 116 (Part 1)",
-          "score": 0.8809,
+          "citation": "Pakistan Penal Code 1860, Section 110",
+          "score": 0.9013,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 132–135",
-          "score": 0.8669,
+          "citation": "Pakistan Penal Code 1860, Section 108 (Part 2)",
+          "score": 0.8946,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 117–118",
-          "score": 0.8261,
+          "citation": "Pakistan Penal Code 1860, Section 164–163",
+          "score": 0.8746,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 165 (Part 2)",
-          "score": 0.8211,
+          "citation": "Pakistan Penal Code 1860, Section 108 (Part 1)",
+          "score": 0.8708,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Pakistan Penal Code 1860, Section 120B",
-          "score": 0.8024,
+          "citation": "Pakistan Penal Code 1860, Section 165 (Part 2)",
+          "score": 0.8521,
           "relevant": true
         }
       ],
@@ -269,13 +272,14 @@
       "query_type": "statutory",
       "category": "Criminal Law (Substantive)",
       "query": "criminal liability punishment offences abetment cheating under Pakistan Penal Code",
-      "latency_ms": 1051.6
+      "retrieval_mode": "hybrid",
+      "latency_ms": 949.0
     },
     {
       "returned": 10,
       "relevant_at_10": 8,
       "precision_at_10": 0.8,
-      "precision_at_5": 1.0,
+      "precision_at_5": 0.8,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
       "hit_at_5": 1,
@@ -291,64 +295,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 7",
-          "score": 0.8933,
-          "relevant": true
+          "citation": "Specific Relief Act 1877, Section 53",
+          "score": 0.9997,
+          "relevant": false
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 11 (Part 1)",
-          "score": 0.8656,
+          "citation": "Code of Civil Procedure 1908, Section 7",
+          "score": 0.9734,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 18 (Part 1)",
-          "score": 0.863,
+          "citation": "Code of Civil Procedure 1908, Section 11 (Part 2)",
+          "score": 0.953,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 95–96",
-          "score": 0.8173,
+          "citation": "Code of Civil Procedure 1908, Section 11 (Part 1)",
+          "score": 0.9405,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 11 (Part 2)",
-          "score": 0.7438,
-          "relevant": true
+          "citation": "Specific Relief Act 1877, Section 56 (Part 1)",
+          "score": 0.8982,
+          "relevant": false
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 23 (Part 2)",
-          "score": 0.7386,
+          "citation": "Code of Civil Procedure 1908, Section 18 (Part 1)",
+          "score": 0.8937,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 53",
-          "score": 0.732,
-          "relevant": false
+          "citation": "Code of Civil Procedure 1908, Section 95–96",
+          "score": 0.8588,
+          "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 25 (Part 2)",
-          "score": 0.723,
-          "relevant": false
+          "citation": "Code of Civil Procedure 1908, Section 17",
+          "score": 0.825,
+          "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 3–4",
-          "score": 0.7206,
+          "citation": "Code of Civil Procedure 1908, Section 5–6",
+          "score": 0.8225,
           "relevant": true
         }
       ],
@@ -356,13 +360,14 @@
       "query_type": "statutory",
       "category": "Civil Procedure",
       "query": "jurisdiction of civil courts decree res judicata stay of suit temporary injunction CPC",
-      "latency_ms": 1090.5
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1455.2
     },
     {
       "returned": 10,
-      "relevant_at_10": 9,
-      "precision_at_10": 0.9,
-      "precision_at_5": 0.8,
+      "relevant_at_10": 10,
+      "precision_at_10": 1.0,
+      "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
       "hit_at_5": 1,
@@ -378,64 +383,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 33–34",
-          "score": 0.9247,
+          "citation": "Code of Criminal Procedure 1898, Section 86 (Part 1)",
+          "score": 0.9681,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 86 (Part 1)",
-          "score": 0.885,
+          "citation": "Code of Criminal Procedure 1898, Section 16 (Part 1)",
+          "score": 0.9513,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 7 (Part 1)",
-          "score": 0.8803,
-          "relevant": false
+          "citation": "Code of Criminal Procedure 1898, Section 33–34",
+          "score": 0.9294,
+          "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 3",
-          "score": 0.8249,
+          "citation": "Code of Criminal Procedure 1898, Section 58–60",
+          "score": 0.9251,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 64–67",
-          "score": 0.7982,
+          "citation": "Code of Criminal Procedure 1898, Section 78–81",
+          "score": 0.8887,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 36–39",
-          "score": 0.7798,
+          "citation": "Code of Criminal Procedure 1898, Section 64–67",
+          "score": 0.8703,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 29 (Part 1)",
-          "score": 0.7532,
+          "citation": "Code of Criminal Procedure 1898, Section 9 (Part 4)",
+          "score": 0.8701,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 16 (Part 2)",
-          "score": 0.7409,
+          "citation": "Code of Criminal Procedure 1898, Section 62–63",
+          "score": 0.8497,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Code of Criminal Procedure 1898, Section 16 (Part 1)",
-          "score": 0.7291,
+          "citation": "Code of Criminal Procedure 1898, Section 85",
+          "score": 0.8243,
           "relevant": true
         }
       ],
@@ -443,7 +448,8 @@
       "query_type": "statutory",
       "category": "Criminal Procedure",
       "query": "criminal courts magistrate trial arrest bail powers under Code of Criminal Procedure",
-      "latency_ms": 1304.3
+      "retrieval_mode": "hybrid",
+      "latency_ms": 925.9
     },
     {
       "returned": 10,
@@ -465,64 +471,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 71",
-          "score": 0.9685,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 81–84",
+          "score": 0.9505,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 14–16",
-          "score": 0.9205,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 71",
+          "score": 0.9495,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
           "citation": "Qanun-e-Shahadat Order 1984, Article 90–92",
-          "score": 0.9111,
+          "score": 0.9288,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 78–80",
-          "score": 0.8958,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 14–16",
+          "score": 0.9262,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 42–43",
-          "score": 0.886,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 78–80",
+          "score": 0.8887,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 74–75",
-          "score": 0.8095,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 29–30",
+          "score": 0.8841,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 104–106",
-          "score": 0.8003,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 42–43",
+          "score": 0.8754,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 31–32",
-          "score": 0.7898,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 2 (Part 1)",
+          "score": 0.8714,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Qanun-e-Shahadat Order 1984, Article 76 (Part 2)",
-          "score": 0.757,
+          "citation": "Qanun-e-Shahadat Order 1984, Article 44–45",
+          "score": 0.865,
           "relevant": true
         }
       ],
@@ -530,7 +536,8 @@
       "query_type": "statutory",
       "category": "Law of Evidence",
       "query": "admissibility of documentary evidence examination of witnesses confessions Qanun-e-Shahadat",
-      "latency_ms": 1061.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1514.2
     },
     {
       "returned": 10,
@@ -545,71 +552,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 4–8",
+          "citation": "Specific Relief Act 1877, Section 53",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 14",
-          "score": 0.973,
+          "citation": "Specific Relief Act 1877, Section 54 (Part 1)",
+          "score": 0.9608,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 12 (Part 1)",
-          "score": 0.9477,
+          "citation": "Specific Relief Act 1877, Section 14",
+          "score": 0.9589,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 27 (Part 1)",
-          "score": 0.9439,
+          "citation": "Specific Relief Act 1877, Section 43–52",
+          "score": 0.9128,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
           "citation": "Specific Relief Act 1877, Section 15 (Part 1)",
-          "score": 0.925,
+          "score": 0.9039,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 27 (Part 2)",
-          "score": 0.8995,
+          "citation": "Specific Relief Act 1877, Section 57 (Part 2)",
+          "score": 0.8688,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 21 (Part 4)",
-          "score": 0.8799,
+          "citation": "Specific Relief Act 1877, Section 12 (Part 1)",
+          "score": 0.8666,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
           "citation": "Specific Relief Act 1877, Section 12 (Part 2)",
-          "score": 0.8772,
+          "score": 0.8491,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 21 (Part 1)",
-          "score": 0.875,
+          "citation": "Specific Relief Act 1877, Section 27 (Part 1)",
+          "score": 0.8344,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 23",
-          "score": 0.854,
+          "citation": "Specific Relief Act 1877, Section 22 (Part 4)",
+          "score": 0.7897,
           "relevant": true
         }
       ],
@@ -617,7 +624,8 @@
       "query_type": "statutory",
       "category": "Equitable Relief",
       "query": "specific performance of contract declaratory decree perpetual injunction Specific Relief Act",
-      "latency_ms": 842.1
+      "retrieval_mode": "hybrid",
+      "latency_ms": 943.0
     },
     {
       "returned": 10,
@@ -639,64 +647,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 4",
-          "score": 0.9917,
+          "citation": "Transfer of Property Act 1882, Section 57 (Part 3)",
+          "score": 0.9895,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
           "citation": "Transfer of Property Act 1882, Section 152 (Part 4)",
-          "score": 0.9685,
+          "score": 0.9722,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 57 (Part 3)",
-          "score": 0.9607,
+          "citation": "Transfer of Property Act 1882, Section 57 (Part 5)",
+          "score": 0.9282,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 8",
-          "score": 0.9111,
+          "citation": "Transfer of Property Act 1882, Section 65 (Part 2)",
+          "score": 0.8756,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 57 (Part 5)",
-          "score": 0.8733,
-          "relevant": true
+          "citation": "Registration Act 1908, Section 17 (Part 1)",
+          "score": 0.8612,
+          "relevant": false
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 47–49",
-          "score": 0.8228,
+          "citation": "Transfer of Property Act 1882, Section 152 (Part 3)",
+          "score": 0.8346,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 152 (Part 3)",
-          "score": 0.8064,
+          "citation": "Transfer of Property Act 1882, Section 64",
+          "score": 0.8306,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 17 (Part 1)",
-          "score": 0.7798,
-          "relevant": false
+          "citation": "Transfer of Property Act 1882, Section 38–39",
+          "score": 0.7834,
+          "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 38–39",
-          "score": 0.7783,
+          "citation": "Transfer of Property Act 1882, Section 4",
+          "score": 0.7599,
           "relevant": true
         }
       ],
@@ -704,7 +712,8 @@
       "query_type": "statutory",
       "category": "Property Law",
       "query": "sale mortgage lease gift of immovable property under Transfer of Property Act",
-      "latency_ms": 1177.1
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1051.8
     },
     {
       "returned": 10,
@@ -726,64 +735,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 11 (Part 1)",
-          "score": 0.9828,
+          "citation": "Anti-Terrorism Act 1997, Section 2 (Part 4)",
+          "score": 0.9361,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 12 (Part 2)",
-          "score": 0.9648,
+          "citation": "Anti-Terrorism Act 1997, Section 11 (Part 1)",
+          "score": 0.9325,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 2 (Part 4)",
-          "score": 0.9637,
+          "citation": "Anti-Terrorism Act 1997, Part 1",
+          "score": 0.9295,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 5 (Part 6)",
-          "score": 0.9279,
+          "citation": "Anti-Terrorism Act 1997, Section 11E (Part 2)",
+          "score": 0.9012,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 11E (Part 2)",
-          "score": 0.8835,
+          "citation": "Anti-Terrorism Act 1997, Section 12 (Part 2)",
+          "score": 0.8862,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 12 (Part 1)",
-          "score": 0.8634,
+          "citation": "Anti-Terrorism Act 1997, Section 11N (Part 5)",
+          "score": 0.88,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 5 (Part 2)",
-          "score": 0.8517,
+          "citation": "Anti-Terrorism Act 1997, Section 11E (Part 3)",
+          "score": 0.8794,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Anti-Terrorism Act 1997, Section 5 (Part 5)",
-          "score": 0.8491,
+          "citation": "Anti-Terrorism Act 1997, Section 5 (Part 6)",
+          "score": 0.8656,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
           "citation": "Anti-Terrorism Act 1997, Section 11F",
-          "score": 0.8061,
+          "score": 0.8421,
           "relevant": true
         }
       ],
@@ -791,7 +800,8 @@
       "query_type": "statutory",
       "category": "Anti-Terrorism Law",
       "query": "terrorism offences anti-terrorism court remand proscribed organizations Anti-Terrorism Act",
-      "latency_ms": 969.9
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1023.4
     },
     {
       "returned": 10,
@@ -806,71 +816,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 55–157",
+          "citation": "Succession Act 1925, Section 2 (Part 3)",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 2 (Part 3)",
-          "score": 0.9839,
+          "citation": "Succession Act 1925, Section 55–157",
+          "score": 0.9523,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Part 1",
-          "score": 0.9683,
+          "citation": "Succession Act 1925, Section 34–37",
+          "score": 0.924,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 58",
-          "score": 0.9531,
+          "citation": "Succession Act 1925, Section 33 (Part 1)",
+          "score": 0.9162,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 34–37",
-          "score": 0.9385,
+          "citation": "Succession Act 1925, Section 2 (Part 1)",
+          "score": 0.9047,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 66 (Part 2)",
-          "score": 0.9242,
+          "citation": "Succession Act 1925, Section 29–31",
+          "score": 0.86,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 2 (Part 1)",
-          "score": 0.9104,
+          "citation": "Succession Act 1925, Section 32",
+          "score": 0.8542,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 33 (Part 1)",
-          "score": 0.8971,
+          "citation": "Succession Act 1925, Section 40 (Part 2)",
+          "score": 0.8328,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 59 (Part 1)",
-          "score": 0.8841,
+          "citation": "Succession Act 1925, Section 54 (Part 1)",
+          "score": 0.8115,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Succession Act 1925, Section 4 (Part 1)",
-          "score": 0.8714,
+          "citation": "Succession Act 1925, Section 33 (Part 2)",
+          "score": 0.7674,
           "relevant": true
         }
       ],
@@ -878,7 +888,8 @@
       "query_type": "statutory",
       "category": "Succession & Probate",
       "query": "will probate letters of administration succession certificate estate distribution Succession Act",
-      "latency_ms": 931.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1568.8
     },
     {
       "returned": 10,
@@ -900,64 +911,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Trusts Act 1882, Section 12–14",
-          "score": 0.9978,
+          "citation": "Trusts Act 1882, Section 3 (Part 1)",
+          "score": 0.9919,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Trusts Act 1882, Section 3 (Part 1)",
-          "score": 0.991,
+          "citation": "Trusts Act 1882, Section 12–14",
+          "score": 0.9479,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
           "citation": "Trusts Act 1882, Section 23 (Part 3)",
-          "score": 0.9573,
+          "score": 0.9396,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
           "citation": "Trusts Act 1882, Section 26",
-          "score": 0.9493,
+          "score": 0.9319,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
           "citation": "Trusts Act 1882, Section 6–7",
-          "score": 0.9487,
+          "score": 0.9116,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
           "citation": "Trusts Act 1882, Section 10",
-          "score": 0.9372,
+          "score": 0.8943,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
           "citation": "Trusts Act 1882, Section 27–29",
-          "score": 0.9022,
+          "score": 0.89,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Trusts Act 1882, Section 3 (Part 2)",
-          "score": 0.8838,
+          "citation": "Trusts Act 1882, Section 15 (Part 2)",
+          "score": 0.877,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Trusts Act 1882, Section 32–33",
-          "score": 0.8663,
+          "citation": "Trusts Act 1882, Section 23 (Part 2)",
+          "score": 0.866,
           "relevant": true
         }
       ],
@@ -965,7 +976,8 @@
       "query_type": "statutory",
       "category": "Trust Law",
       "query": "creation of trust duties liabilities of trustee breach of trust beneficiary Trusts Act",
-      "latency_ms": 1667.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1612.4
     },
     {
       "returned": 10,
@@ -987,64 +999,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 7 (Part 2)",
-          "score": 0.9391,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 16 (Part 2)",
+          "score": 0.9645,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 16 (Part 2)",
-          "score": 0.9168,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 2 (Part 1)",
+          "score": 0.9266,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 2 (Part 1)",
-          "score": 0.9155,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 10 (Part 1)",
+          "score": 0.9175,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 10 (Part 1)",
-          "score": 0.9104,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 3–4",
+          "score": 0.9149,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 2 (Part 2)",
-          "score": 0.8578,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 7 (Part 2)",
+          "score": 0.908,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 10 (Part 2)",
-          "score": 0.8281,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 10 (Part 3)",
+          "score": 0.8994,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 20 (Part 2)",
-          "score": 0.8152,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 13",
+          "score": 0.8569,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 7 (Part 1)",
-          "score": 0.8139,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 9 (Part 2)",
+          "score": 0.8537,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 16 (Part 1)",
-          "score": 0.7858,
+          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 17",
+          "score": 0.8251,
           "relevant": true
         }
       ],
@@ -1052,12 +1064,13 @@
       "query_type": "statutory",
       "category": "Banking & Finance Recovery",
       "query": "banking court default in finance recovery suit customer financial institution ordinance",
-      "latency_ms": 1088.9
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1158.5
     },
     {
       "returned": 10,
-      "relevant_at_10": 8,
-      "precision_at_10": 0.8,
+      "relevant_at_10": 9,
+      "precision_at_10": 0.9,
       "precision_at_5": 0.8,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
@@ -1067,71 +1080,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 3–56",
+          "citation": "Registration Act 1908, Section 228",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 7",
-          "score": 0.997,
+          "citation": "Registration Act 1908, Section 17 (Part 1)",
+          "score": 0.9884,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 17 (Part 1)",
-          "score": 0.9959,
+          "citation": "Registration Act 1908, Section 7",
+          "score": 0.9703,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 3 (Part 3)",
-          "score": 0.9851,
-          "relevant": false
+          "citation": "Registration Act 1908, Section 3–56",
+          "score": 0.9686,
+          "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 228",
-          "score": 0.96,
-          "relevant": true
+          "citation": "Transfer of Property Act 1882, Section 3 (Part 3)",
+          "score": 0.9271,
+          "relevant": false
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 17 (Part 5)",
-          "score": 0.9376,
+          "citation": "Registration Act 1908, Section 29 (Part 1)",
+          "score": 0.9092,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Transfer of Property Act 1882, Section 152 (Part 4)",
-          "score": 0.9298,
-          "relevant": false
+          "citation": "Registration Act 1908, Section 17 (Part 5)",
+          "score": 0.8821,
+          "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 23 (Part 1)",
-          "score": 0.8665,
+          "citation": "Registration Act 1908, Section 15–16",
+          "score": 0.8697,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 29 (Part 1)",
-          "score": 0.7383,
+          "citation": "Registration Act 1908, Section 29 (Part 2)",
+          "score": 0.8412,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Registration Act 1908, Section 10–14",
-          "score": 0.7307,
+          "citation": "Registration Act 1908, Section 23 (Part 1)",
+          "score": 0.8305,
           "relevant": true
         }
       ],
@@ -1139,7 +1152,8 @@
       "query_type": "statutory",
       "category": "Property Registration",
       "query": "compulsory registration of immovable property sale deed sub-registrar Registration Act",
-      "latency_ms": 911.2
+      "retrieval_mode": "hybrid",
+      "latency_ms": 863.4
     },
     {
       "returned": 10,
@@ -1161,63 +1175,63 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 30–32",
-          "score": 0.9992,
+          "citation": "Sale of Goods Act 1930, Section 59–60",
+          "score": 0.984,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 10–12",
-          "score": 0.9505,
+          "citation": "Sale of Goods Act 1930, Section 30–32",
+          "score": 0.9634,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 59–60",
-          "score": 0.9497,
+          "citation": "Sale of Goods Act 1930, Section 10–12",
+          "score": 0.9571,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 47–50",
-          "score": 0.9426,
+          "citation": "Sale of Goods Act 1930, Section 44 (Part 1)",
+          "score": 0.9467,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 3–5",
-          "score": 0.9372,
+          "citation": "Sale of Goods Act 1930, Section 47–50",
+          "score": 0.9389,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 44 (Part 1)",
-          "score": 0.9222,
+          "citation": "Sale of Goods Act 1930, Section 44 (Part 2)",
+          "score": 0.9144,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 17–20",
-          "score": 0.8891,
+          "citation": "Sale of Goods Act 1930, Section 3–5",
+          "score": 0.8947,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 44 (Part 2)",
-          "score": 0.8801,
+          "citation": "Sale of Goods Act 1930, Section 54",
+          "score": 0.8816,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 54",
+          "citation": "Sale of Goods Act 1930, Section 25 (Part 1)",
           "score": 0.8789,
           "relevant": true
         }
@@ -1226,12 +1240,13 @@
       "query_type": "statutory",
       "category": "Sale of Goods",
       "query": "contract of sale of goods conditions warranties unpaid seller delivery Sale of Goods Act",
-      "latency_ms": 824.2
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1035.1
     },
     {
       "returned": 10,
-      "relevant_at_10": 9,
-      "precision_at_10": 0.9,
+      "relevant_at_10": 10,
+      "precision_at_10": 1.0,
       "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
@@ -1248,64 +1263,64 @@
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 10 (Part 2)",
-          "score": 0.9676,
+          "citation": "Court Fees Act 1870, Section 15 (Part 2)",
+          "score": 0.9839,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 13–14",
-          "score": 0.8862,
+          "citation": "Court Fees Act 1870, Section 7 (Part 1)",
+          "score": 0.9647,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 4 (Part 1)",
-          "score": 0.8218,
+          "citation": "Court Fees Act 1870, Section 10 (Part 2)",
+          "score": 0.9577,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 15 (Part 1)",
-          "score": 0.7974,
+          "citation": "Court Fees Act 1870, Section 7 (Part 3)",
+          "score": 0.9497,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 15 (Part 2)",
-          "score": 0.7548,
+          "citation": "Court Fees Act 1870, Section 7 (Part 2)",
+          "score": 0.9212,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 108 (Part 1)",
-          "score": 0.7484,
-          "relevant": false
+          "citation": "Court Fees Act 1870, Section 13–14",
+          "score": 0.905,
+          "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 7 (Part 1)",
-          "score": 0.7428,
+          "citation": "Court Fees Act 1870, Section 7 (Part 4)",
+          "score": 0.9043,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 7 (Part 3)",
-          "score": 0.7312,
+          "citation": "Court Fees Act 1870, Section 7 (Part 6)",
+          "score": 0.8912,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Court Fees Act 1870, Section 7 (Part 2)",
-          "score": 0.7091,
+          "citation": "Court Fees Act 1870, Section 10 (Part 3)",
+          "score": 0.8596,
           "relevant": true
         }
       ],
@@ -1313,7 +1328,8 @@
       "query_type": "statutory",
       "category": "Court Fees",
       "query": "computation of court fees payable on plaint appeal memorandum valuation Court Fees Act",
-      "latency_ms": 1088.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 879.9
     },
     {
       "returned": 10,
@@ -1336,63 +1352,63 @@
           "rank": 2,
           "jurisdiction": "PK",
           "citation": "Arbitration Act 1940, Section 31–32",
-          "score": 0.979,
+          "score": 0.9959,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
           "citation": "Arbitration Act 1940, Section 20",
-          "score": 0.9718,
+          "score": 0.9701,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Arbitration Act 1940, Section 8",
-          "score": 0.9596,
+          "citation": "Arbitration Act 1940, Section 39–40",
+          "score": 0.9694,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Arbitration Act 1940, Section 9",
-          "score": 0.918,
+          "citation": "Arbitration Act 1940, Section 8",
+          "score": 0.9491,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
           "citation": "Arbitration Act 1940, Section 21–24",
-          "score": 0.9179,
+          "score": 0.9489,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
           "citation": "Arbitration Act 1940, Section 16–17",
-          "score": 0.9174,
+          "score": 0.9333,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Arbitration Act 1940, Section 39–40",
-          "score": 0.9047,
+          "citation": "Arbitration Act 1940, Section 9",
+          "score": 0.9228,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Arbitration Act 1940, Section 10–11",
-          "score": 0.9047,
+          "citation": "Arbitration Act 1940, Section 33–34",
+          "score": 0.9038,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Arbitration Act 1940, Section 46–48",
-          "score": 0.8882,
+          "citation": "Arbitration Act 1940, Section 10–11",
+          "score": 0.8981,
           "relevant": true
         }
       ],
@@ -1400,7 +1416,8 @@
       "query_type": "statutory",
       "category": "Arbitration Law",
       "query": "arbitration agreement appointment of arbitrator setting aside award Arbitration Act 1940",
-      "latency_ms": 1052.9
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1463.4
     },
     {
       "returned": 10,
@@ -1415,71 +1432,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 20–22",
+          "citation": "Contract Act 1872, Section 11 (Part 3)",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 26",
-          "score": 0.9606,
+          "citation": "Contract Act 1872, Section 19 (Part 2)",
+          "score": 0.9829,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 25 (Part 1)",
-          "score": 0.8766,
+          "citation": "Contract Act 1872, Section 19 (Part 1)",
+          "score": 0.9726,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 39 (Part 1)",
-          "score": 0.8324,
+          "citation": "Contract Act 1872, Section 11 (Part 2)",
+          "score": 0.9162,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 19 (Part 2)",
-          "score": 0.8238,
+          "citation": "Contract Act 1872, Section 25 (Part 1)",
+          "score": 0.8719,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 57 (Part 1)",
-          "score": 0.8201,
+          "citation": "Contract Act 1872, Section 26",
+          "score": 0.8331,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 11 (Part 3)",
-          "score": 0.8105,
+          "citation": "Specific Relief Act 1877, Section 39 (Part 1)",
+          "score": 0.7626,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 29 (Part 1)",
-          "score": 0.8048,
+          "citation": "Contract Act 1872, Section 25 (Part 2)",
+          "score": 0.7615,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
           "citation": "Contract Act 1872, Section 11 (Part 4)",
-          "score": 0.7976,
+          "score": 0.7351,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Contract Act 1872, Section 19 (Part 1)",
-          "score": 0.7852,
+          "citation": "Contract Act 1872, Section 7–10",
+          "score": 0.7201,
           "relevant": true
         }
       ],
@@ -1487,13 +1504,14 @@
       "query_type": "layman",
       "category": "Layman: Contract Coercion",
       "query": "someone forced me under threat to sign an unfair business agreement can I cancel it",
-      "latency_ms": 1543.1
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1115.9
     },
     {
       "returned": 10,
-      "relevant_at_10": 9,
-      "precision_at_10": 0.9,
-      "precision_at_5": 0.8,
+      "relevant_at_10": 8,
+      "precision_at_10": 0.8,
+      "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
       "hit_at_5": 1,
@@ -1510,63 +1528,63 @@
           "rank": 2,
           "jurisdiction": "PK",
           "citation": "Prevention of Electronic Crimes Act 2016, Section 21 (Part 1)",
-          "score": 0.9839,
+          "score": 0.9912,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 20",
-          "score": 0.9683,
+          "citation": "Prevention of Electronic Crimes Act 2016, Section 22 (Part 2)",
+          "score": 0.9288,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 24 (Part 2)",
-          "score": 0.9531,
+          "citation": "Prevention of Electronic Crimes Act 2016, Section 22 (Part 1)",
+          "score": 0.7473,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Specific Relief Act 1877, Section 55 (Part 2)",
-          "score": 0.9385,
-          "relevant": false
+          "citation": "Prevention of Electronic Crimes Act 2016, Section 20",
+          "score": 0.7428,
+          "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 22 (Part 2)",
-          "score": 0.9242,
+          "citation": "Prevention of Electronic Crimes Act 2016, Section 24 (Part 2)",
+          "score": 0.7312,
           "relevant": true
         },
         {
           "rank": 7,
-          "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 11–13",
-          "score": 0.8971,
-          "relevant": true
+          "jurisdiction": "UK",
+          "citation": "[2026] UKSC 25",
+          "score": 0.7254,
+          "relevant": false
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Part 1",
-          "score": 0.8841,
-          "relevant": true
+          "citation": "Specific Relief Act 1877, Section 55 (Part 2)",
+          "score": 0.72,
+          "relevant": false
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 14–16",
-          "score": 0.8714,
+          "citation": "Prevention of Electronic Crimes Act 2016, Section 11–13",
+          "score": 0.6882,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Prevention of Electronic Crimes Act 2016, Section 8–10",
-          "score": 0.8472,
+          "citation": "Prevention of Electronic Crimes Act 2016, Part 1",
+          "score": 0.6782,
           "relevant": true
         }
       ],
@@ -1574,86 +1592,87 @@
       "query_type": "layman",
       "category": "Layman: Cyber Harassment",
       "query": "someone hacked my online account stole my private photos and is blackmailing me on the internet",
-      "latency_ms": 896.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 814.9
     },
     {
       "returned": 10,
-      "relevant_at_10": 6,
-      "precision_at_10": 0.6,
-      "precision_at_5": 0.6,
-      "mrr_at_10": 0.5,
-      "hit_at_1": 0,
+      "relevant_at_10": 9,
+      "precision_at_10": 0.9,
+      "precision_at_5": 0.8,
+      "mrr_at_10": 1.0,
+      "hit_at_1": 1,
       "hit_at_5": 1,
       "hit_at_10": 1,
       "top_citations": [
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 54",
+          "citation": "Negotiable Instruments Act 1881, Section 57–57B",
           "score": 1.0,
-          "relevant": false
+          "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 1 (Part 9)",
-          "score": 0.8318,
+          "citation": "Negotiable Instruments Act 1881, Section 59–60",
+          "score": 0.9799,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 57–57B",
-          "score": 0.8292,
+          "citation": "Negotiable Instruments Act 1881, Section 71–72",
+          "score": 0.9606,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 71–72",
-          "score": 0.8158,
-          "relevant": true
+          "citation": "Sale of Goods Act 1930, Section 44 (Part 1)",
+          "score": 0.9095,
+          "relevant": false
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 52",
-          "score": 0.8029,
-          "relevant": false
+          "citation": "Negotiable Instruments Act 1881, Section 77",
+          "score": 0.9093,
+          "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 59–60",
-          "score": 0.7903,
+          "citation": "Negotiable Instruments Act 1881, Section 1 (Part 8)",
+          "score": 0.9002,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Sale of Goods Act 1930, Section 44 (Part 1)",
-          "score": 0.7664,
-          "relevant": false
+          "citation": "Negotiable Instruments Act 1881, Section 29C",
+          "score": 0.8777,
+          "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Financial Institutions (Recovery of Finances) Ordinance 2001, Section 20 (Part 3)",
-          "score": 0.7549,
-          "relevant": false
+          "citation": "Negotiable Instruments Act 1881, Section 44",
+          "score": 0.8776,
+          "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 1 (Part 8)",
-          "score": 0.7438,
+          "citation": "Negotiable Instruments Act 1881, Section 43",
+          "score": 0.8666,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Negotiable Instruments Act 1881, Section 52 (Part 2)",
-          "score": 0.733,
+          "citation": "Negotiable Instruments Act 1881, Section 1 (Part 9)",
+          "score": 0.8423,
           "relevant": true
         }
       ],
@@ -1661,12 +1680,13 @@
       "query_type": "layman",
       "category": "Layman: Bounced Cheque",
       "query": "a buyer gave me a bank cheque that bounced due to insufficient funds how do I recover money",
-      "latency_ms": 1377.8
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1074.4
     },
     {
       "returned": 10,
-      "relevant_at_10": 9,
-      "precision_at_10": 0.9,
+      "relevant_at_10": 10,
+      "precision_at_10": 1.0,
       "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
@@ -1676,71 +1696,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 12",
+          "citation": "Guardians and Wards Act 1890, Section 9",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 9",
-          "score": 0.9831,
+          "citation": "Guardians and Wards Act 1890, Section 13–15",
+          "score": 0.9936,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 16–17",
-          "score": 0.9694,
+          "citation": "Guardians and Wards Act 1890, Section 12",
+          "score": 0.9803,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 13–15",
-          "score": 0.9477,
+          "citation": "Guardians and Wards Act 1890, Section 23–25",
+          "score": 0.9695,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 18–19",
-          "score": 0.9227,
+          "citation": "Guardians and Wards Act 1890, Section 16–17",
+          "score": 0.9512,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
           "citation": "Guardians and Wards Act 1890, Section 6–8",
-          "score": 0.9222,
+          "score": 0.943,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 10 (Part 1)",
-          "score": 0.8682,
+          "citation": "Guardians and Wards Act 1890, Section 18–19",
+          "score": 0.9021,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 20–22",
-          "score": 0.8229,
+          "citation": "Guardians and Wards Act 1890, Section 41",
+          "score": 0.8862,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Trusts Act 1882, Section 41",
-          "score": 0.7888,
-          "relevant": false
+          "citation": "Guardians and Wards Act 1890, Section 11",
+          "score": 0.8829,
+          "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Guardians and Wards Act 1890, Section 23–25",
-          "score": 0.724,
+          "citation": "Guardians and Wards Act 1890, Section 20–22",
+          "score": 0.8718,
           "relevant": true
         }
       ],
@@ -1748,7 +1768,8 @@
       "query_type": "layman",
       "category": "Layman: Child Custody",
       "query": "parents are separated who gets legal guardianship and custody of a minor child and their property",
-      "latency_ms": 823.0
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1126.4
     },
     {
       "returned": 10,
@@ -1771,7 +1792,7 @@
           "rank": 2,
           "jurisdiction": "PK",
           "citation": "Partnership Act 1932, Section 39–43",
-          "score": 0.9866,
+          "score": 0.9944,
           "relevant": true
         },
         {
@@ -1785,49 +1806,49 @@
           "rank": 4,
           "jurisdiction": "PK",
           "citation": "Partnership Act 1932, Section 47–48",
-          "score": 0.9628,
+          "score": 0.9601,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
           "citation": "Partnership Act 1932, Section 62–63",
-          "score": 0.9365,
+          "score": 0.942,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Partnership Act 1932, Section 45–46",
-          "score": 0.909,
+          "citation": "Partnership Act 1932, Section 29",
+          "score": 0.934,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
           "citation": "Partnership Act 1932, Section 49–51",
-          "score": 0.9079,
+          "score": 0.9246,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Partnership Act 1932, Section 30 (Part 1)",
-          "score": 0.8705,
+          "citation": "Partnership Act 1932, Section 45–46",
+          "score": 0.897,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Partnership Act 1932, Section 52–53",
-          "score": 0.8699,
+          "citation": "Partnership Act 1932, Section 12",
+          "score": 0.8842,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Partnership Act 1932, Section 29",
-          "score": 0.8662,
+          "citation": "Partnership Act 1932, Section 52–53",
+          "score": 0.882,
           "relevant": true
         }
       ],
@@ -1835,7 +1856,8 @@
       "query_type": "layman",
       "category": "Layman: Business Partnership",
       "query": "my business partner is hiding firm profits and I want to dissolve our partnership firm",
-      "latency_ms": 1598.1
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1259.8
     },
     {
       "returned": 10,
@@ -1858,63 +1880,63 @@
           "rank": 2,
           "jurisdiction": "PK",
           "citation": "Islamabad Rent Restriction Ordinance 2001, Section 9–11",
-          "score": 0.9688,
+          "score": 0.9608,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 18 (Part 3)",
-          "score": 0.9479,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Part 1",
+          "score": 0.9468,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Part 1",
-          "score": 0.9424,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 18 (Part 1)",
+          "score": 0.9385,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 18 (Part 1)",
-          "score": 0.9423,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 18 (Part 3)",
+          "score": 0.938,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 17 (Part 2)",
-          "score": 0.9186,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 6",
+          "score": 0.9315,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
           "citation": "Islamabad Rent Restriction Ordinance 2001, Section 18 (Part 2)",
-          "score": 0.9176,
+          "score": 0.9139,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 14",
-          "score": 0.8814,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 17 (Part 2)",
+          "score": 0.8761,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 17 (Part 3)",
-          "score": 0.8364,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 14",
+          "score": 0.8597,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 4",
-          "score": 0.8088,
+          "citation": "Islamabad Rent Restriction Ordinance 2001, Section 12–13",
+          "score": 0.8543,
           "relevant": true
         }
       ],
@@ -1922,13 +1944,14 @@
       "query_type": "layman",
       "category": "Layman: Tenant Eviction",
       "query": "my landlord in Islamabad wants to evict me from my rented house without fair rent notice",
-      "latency_ms": 1591.2
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1845.8
     },
     {
       "returned": 10,
-      "relevant_at_10": 6,
-      "precision_at_10": 0.6,
-      "precision_at_5": 0.6,
+      "relevant_at_10": 8,
+      "precision_at_10": 0.8,
+      "precision_at_5": 1.0,
       "mrr_at_10": 1.0,
       "hit_at_1": 1,
       "hit_at_5": 1,
@@ -1937,7 +1960,7 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Limitation Act 1908, Section 12",
+          "citation": "Limitation Act 1908, Section 3–4",
           "score": 1.0,
           "relevant": true
         },
@@ -1945,71 +1968,72 @@
           "rank": 2,
           "jurisdiction": "PK",
           "citation": "Limitation Act 1908, Section 14",
-          "score": 0.9576,
+          "score": 0.9685,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 95–96",
-          "score": 0.9534,
-          "relevant": false
+          "citation": "Limitation Act 1908, Section 12",
+          "score": 0.9685,
+          "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Limitation Act 1908, Section 6 (Part 1)",
-          "score": 0.8875,
+          "citation": "Limitation Act 1908, Section 5",
+          "score": 0.9177,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 99–101",
-          "score": 0.8463,
-          "relevant": false
+          "citation": "Limitation Act 1908, Section 6 (Part 1)",
+          "score": 0.9108,
+          "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Code of Civil Procedure 1908, Section 104",
-          "score": 0.8308,
+          "citation": "Code of Civil Procedure 1908, Section 95–96",
+          "score": 0.8958,
           "relevant": false
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Limitation Act 1908, Section 3–4",
-          "score": 0.8069,
+          "citation": "Limitation Act 1908, Section 15–16",
+          "score": 0.8831,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Defamation Ordinance 2002, Section 11–16",
-          "score": 0.7939,
-          "relevant": false
+          "citation": "Limitation Act 1908, Section 29 (Part 1)",
+          "score": 0.8723,
+          "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Limitation Act 1908, Section 28",
-          "score": 0.7572,
+          "citation": "Limitation Act 1908, Section 9–11",
+          "score": 0.8561,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Limitation Act 1908, Section 5",
-          "score": 0.7346,
-          "relevant": true
+          "citation": "Code of Civil Procedure 1908, Section 47 (Part 1)",
+          "score": 0.8551,
+          "relevant": false
         }
       ],
       "id": "Q22",
       "query_type": "layman",
       "category": "Layman: Filing Deadline",
       "query": "how much time do I have before a civil lawsuit or appeal expires and becomes time barred",
-      "latency_ms": 1644.0
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1236.5
     },
     {
       "returned": 10,
@@ -2024,71 +2048,71 @@
         {
           "rank": 1,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 7 (Part 4)",
+          "citation": "Muslim Family Laws Ordinance 1961, Section 8–10",
           "score": 1.0,
           "relevant": true
         },
         {
           "rank": 2,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 18–22",
-          "score": 0.9875,
+          "citation": "Family Courts Act 1964, Section 7 (Part 4)",
+          "score": 0.9839,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Part 1",
-          "score": 0.9126,
+          "citation": "Family Courts Act 1964, Section 7 (Part 1)",
+          "score": 0.9683,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 16–17B",
-          "score": 0.8976,
+          "citation": "Muslim Family Laws Ordinance 1961, Section 7 (Part 1)",
+          "score": 0.9359,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 14",
-          "score": 0.8868,
+          "citation": "Family Courts Act 1964, Section 26–6",
+          "score": 0.9349,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 2 (Part 2)",
-          "score": 0.8545,
+          "citation": "Family Courts Act 1964, Section 10",
+          "score": 0.9004,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 23–24",
-          "score": 0.853,
+          "citation": "Muslim Family Laws Ordinance 1961, Section 7 (Part 2)",
+          "score": 0.8873,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 7 (Part 5)",
-          "score": 0.8328,
+          "citation": "Family Courts Act 1964, Section 14",
+          "score": 0.865,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "PK",
-          "citation": "Family Courts Act 1964, Section 25 (Part 1)",
-          "score": 0.829,
+          "citation": "Family Courts Act 1964, Section 7 (Part 3)",
+          "score": 0.8592,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "PK",
-          "citation": "Muslim Family Laws Ordinance 1961, Section 8–10",
-          "score": 0.8013,
+          "citation": "Family Courts Act 1964, Section 16–17B",
+          "score": 0.806,
           "relevant": true
         }
       ],
@@ -2096,7 +2120,8 @@
       "query_type": "layman",
       "category": "Layman: Divorce & Maintenance",
       "query": "how does a wife file for divorce khula dower recovery and monthly maintenance in family court",
-      "latency_ms": 1080.5
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1631.9
     },
     {
       "returned": 10,
@@ -2118,64 +2143,64 @@
         {
           "rank": 2,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.9722,
+          "citation": "1951 AIR 120",
+          "score": 0.8533,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.9531,
+          "citation": "1950 AIR 222",
+          "score": 0.8481,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.9527,
+          "citation": "1953 AIR 425",
+          "score": 0.8,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.9459,
+          "citation": "1950 AIR 265",
+          "score": 0.7093,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.9175,
+          "citation": "1950 AIR 11",
+          "score": 0.5512,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.8815,
+          "citation": "1951 AIR 101",
+          "score": 0.5382,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 120",
-          "score": 0.8754,
+          "citation": "1951 AIR 5",
+          "score": 0.514,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "IN",
-          "citation": "1951 AIR 124",
-          "score": 0.8746,
+          "citation": "1950 AIR 172",
+          "score": 0.5083,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "IN",
-          "citation": "1953 AIR 425",
-          "score": 0.8446,
+          "citation": "1950 AIR 155",
+          "score": 0.2311,
           "relevant": true
         }
       ],
@@ -2183,7 +2208,8 @@
       "query_type": "persuasive",
       "category": "Persuasive Authority (India)",
       "query": "Supreme Court appeal constitutional jurisdiction special leave High Court judgment",
-      "latency_ms": 1644.4
+      "retrieval_mode": "hybrid",
+      "latency_ms": 1659.8
     },
     {
       "returned": 10,
@@ -2206,63 +2232,63 @@
           "rank": 2,
           "jurisdiction": "UK",
           "citation": "[2025] UKSC 39",
-          "score": 0.9835,
+          "score": 0.9726,
           "relevant": true
         },
         {
           "rank": 3,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 1",
-          "score": 0.9213,
+          "citation": "[2026] UKSC 33",
+          "score": 0.9666,
           "relevant": true
         },
         {
           "rank": 4,
           "jurisdiction": "UK",
           "citation": "[2025] UKSC 45",
-          "score": 0.9149,
+          "score": 0.9614,
           "relevant": true
         },
         {
           "rank": 5,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 36",
-          "score": 0.8325,
+          "citation": "[2026] UKSC 1",
+          "score": 0.9144,
           "relevant": true
         },
         {
           "rank": 6,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 33",
-          "score": 0.7521,
+          "citation": "[2026] UKSC 36",
+          "score": 0.8547,
           "relevant": true
         },
         {
           "rank": 7,
           "jurisdiction": "UK",
-          "citation": "[2025] UKSC 39",
-          "score": 0.7174,
+          "citation": "[2026] UKSC 10",
+          "score": 0.8126,
           "relevant": true
         },
         {
           "rank": 8,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 1",
-          "score": 0.7066,
+          "citation": "[2026] UKSC 17",
+          "score": 0.5912,
           "relevant": true
         },
         {
           "rank": 9,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 10",
-          "score": 0.6858,
+          "citation": "[2026] UKSC 14",
+          "score": 0.5624,
           "relevant": true
         },
         {
           "rank": 10,
           "jurisdiction": "UK",
-          "citation": "[2026] UKSC 33",
-          "score": 0.6758,
+          "citation": "[2026] UKSC 5",
+          "score": 0.549,
           "relevant": true
         }
       ],
@@ -2270,7 +2296,8 @@
       "query_type": "persuasive",
       "category": "Persuasive Authority (UK)",
       "query": "breach of contract damages statutory interpretation appeal UK Supreme Court",
-      "latency_ms": 790.7
+      "retrieval_mode": "hybrid",
+      "latency_ms": 842.4
     }
   ]
 }
