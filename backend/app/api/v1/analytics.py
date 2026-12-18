@@ -42,7 +42,7 @@ def _parse_uuid_or_400(value: str) -> uuid.UUID:
     "/explain",
     response_model=ExplainabilityResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Compute XGBoost outcome probability and SHAP explanations",
+    summary="Explain the synthetic document score with SHAP",
 )
 async def explain_case_outcome(
     body: ExplainabilityRequest,
@@ -73,7 +73,7 @@ async def explain_case_outcome(
         chunks = chunk_res.scalars().all()
         chunk_count = len(chunks)
         if not text:
-            text = "\n\n".join(c.content for c in chunks).strip() or doc.original_filename
+            text = "\n\n".join(c.content for c in chunks).strip()
 
     if not text and body.features is None:
         raise HTTPException(

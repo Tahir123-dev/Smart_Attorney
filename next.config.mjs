@@ -21,6 +21,7 @@ const legacyRoutes = {
 };
 
 const nextConfig = {
+  serverExternalPackages: ["@redis/client"],
   turbopack: {
     rules: {
       "*.css": {

@@ -8,14 +8,15 @@ export async function POST(request) {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 })
 
   const body = await request.json().catch(() => null)
-  if (!body?.document_id) {
-    return Response.json({ error: "document_id is required" }, { status: 400 })
+  const summary = typeof body?.case_summary === "string" ? body.case_summary.trim() : ""
+  if (Boolean(body?.document_id) === Boolean(summary) || summary.length > 25000) {
+    return Response.json({ error: "Choose one document or describe your case in 25,000 characters or fewer." }, { status: 400 })
   }
 
   return proxyAiJson("/api/v1/analysis/", {
     method: "POST",
     user,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ document_id: body.document_id }),
+    body: JSON.stringify(summary ? { case_summary: summary } : { document_id: body.document_id }),
   })
 }

@@ -166,6 +166,7 @@ services:
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-smart-attorney-nextauth-secret}
       MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/smartattorney}
+      CHAT_REDIS_URL: redis://redis:6379/0
       AI_BACKEND_URL: http://backend:8000
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-smart-attorney-internal-key}
     healthcheck:

@@ -138,10 +138,13 @@ async def upload_document(
     )
 
     # ── Dispatch Celery task ─────────────────────────────────────────
-    celery_app.send_task(
-        "app.workers.tasks.process_document_task",
-        args=[str(doc.id)],
-    )
+    try:
+        celery_app.send_task("app.workers.tasks.process_document_task", args=[str(doc.id)])
+    except Exception as exc:
+        doc.status = DocumentStatus.FAILED
+        doc.failure_reason = "The processing queue is unavailable. Please upload again later."
+        await db.commit()
+        raise HTTPException(status_code=503, detail=doc.failure_reason) from exc
 
     return DocumentUploadResponse(
         id=doc.id,

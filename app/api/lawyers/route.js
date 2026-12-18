@@ -8,10 +8,11 @@ function text(value) {
   return String(value || "").trim()
 }
 
-function firstArea(profile) {
-  const raw = profile.needs || profile.practiceAreas || profile.area || profile.service || ""
-  const value = Array.isArray(raw) ? raw[0] : String(raw).split(",")[0]
-  return text(value) || "General"
+function practiceAreas(profile) {
+  const values = [profile.practiceAreas, profile.needs, profile.area, profile.service]
+    .flatMap((value) => Array.isArray(value) ? value : text(value).split(","))
+    .map(text).filter(Boolean)
+  return values.length ? [...new Set(values)] : ["General"]
 }
 
 function fee(profile) {
@@ -41,6 +42,7 @@ export async function GET() {
 
     const lawyers = users.map((user) => {
       const profile = user.profile || {}
+      const areas = practiceAreas(profile)
       const rawRating = profile.rating
       const rating =
         typeof rawRating === "number" && Number.isFinite(rawRating)
@@ -52,7 +54,8 @@ export async function GET() {
         id: user._id.toString(),
         name: text(user.name) || text(profile.fullname) || text(profile.firmname) || text(user.email),
         type: user.role === "firm" ? "Firm" : "Lawyer",
-        area: firstArea(profile),
+        area: areas[0],
+        practiceAreas: areas,
         city: text(profile.city),
         price: fee(profile),
         bio: text(profile.bio) || text(profile.about),

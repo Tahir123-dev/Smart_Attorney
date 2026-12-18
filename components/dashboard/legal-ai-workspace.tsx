@@ -15,6 +15,7 @@ type BackendDocument = {
   status: string;
   page_count?: number | null;
   created_at?: string;
+  failure_reason?: string | null;
   chunks_count?: number;
   entities_count?: number;
 };
@@ -51,10 +52,12 @@ type AnalysisReport = {
   legal_report_md?: string | null;
   citations?: CitationItem[] | null;
   verified: boolean;
+  agent_trace?: { error?: string; review_required?: boolean; draft_mode?: string } | null;
   retry_count?: number;
 };
 
 type SearchResult = {
+  retrieval_mode?: string;
   id?: string;
   citation: string;
   title?: string;
@@ -153,12 +156,76 @@ function formatBytes(size?: number): string {
   return `${(size / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+type Recipient = { id: string; name: string; area: string; city: string };
+
+function ReportActions({ analysis, role, onShared }: {
+  analysis: AnalysisReport;
+  role: "client" | "lawyer";
+  onShared?: () => void;
+}) {
+  const [lawyers, setLawyers] = useState<Recipient[] | null>(null);
+  const [recipientId, setRecipientId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const recipient = lawyers?.find((item) => item.id === recipientId);
+
+  async function act() {
+    setBusy(true);
+    setNotice("");
+    try {
+      if (role === "lawyer") {
+        await navigator.clipboard.writeText(analysis.legal_report_md || "");
+        setNotice("Complete report copied.");
+      } else if (!lawyers) {
+        const data = await fetchJson<{ lawyers: Recipient[] }>("/api/lawyers", { cache: "no-store" });
+        setLawyers(data.lawyers);
+      } else if (recipient) {
+        await postJson("/api/client/inquiries", {
+          analysisId: analysis.id, shareReport: true, recipientId, recipientName: recipient.name,
+          title: "AI report for consultation", channel: "lawyer",
+        });
+        setNotice("Report sent to " + recipient.name);
+        setLawyers(null);
+        setRecipientId("");
+        onShared?.();
+      }
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="lai-stack">
+      {lawyers && (
+        <div className="f lai-stack">
+          <select aria-label="Approved lawyer" disabled={busy} value={recipientId} onChange={(e) => setRecipientId(e.target.value)}>
+            <option value="">{lawyers.length ? "Choose a professional" : "No approved professionals available"}</option>
+            {lawyers.map((lawyer) => <option key={lawyer.id} value={lawyer.id}>
+              {[lawyer.name, lawyer.area, lawyer.city].filter(Boolean).join(" · ")}
+            </option>)}
+          </select>
+          <small>The selected professional will receive a copy of the entire report, including your submitted facts, in their inbox. Check for sensitive information before sending.</small>
+        </div>
+      )}
+      <div className="lai-actions">
+        <button className="btn p" type="button" disabled={busy || (!!lawyers && !recipient)} onClick={() => void act()}>
+          {busy ? "Working…" : role === "lawyer" ? "Copy full report" : lawyers ? "Send full report" : "Share with a lawyer"}
+        </button>
+        {lawyers && <button className="btn" type="button" disabled={busy} onClick={() => { setLawyers(null); setRecipientId(""); }}>Cancel</button>}
+      </div>
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  );
+}
+
 export function LegalAiWorkspace({
   role,
   onForwardReport,
 }: {
   role: "client" | "lawyer";
-  onForwardReport?: (summaryText: string) => void;
+  onForwardReport?: () => void;
 }) {
   const [tab, setTab] = useState<WorkspaceTab>("documents");
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
@@ -171,6 +238,7 @@ export function LegalAiWorkspace({
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [entities, setEntities] = useState<LegalEntity[]>([]);
   const [analysis, setAnalysis] = useState<AnalysisReport | null>(null);
+  const [caseText, setCaseText] = useState("");
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -215,15 +283,17 @@ export function LegalAiWorkspace({
       const list = await fetchJson<BackendDocument[]>("/api/ai-backend/documents?limit=25");
       setDocuments(Array.isArray(list) ? list : []);
       if (Array.isArray(list) && list.length > 0 && !selectedDocId) {
-        setSelectedDocId(list[0].id);
+        setSelectedDocId((current) => current || list[0].id);
       }
     } catch {
       setDocuments([]);
     }
   }, [selectedDocId]);
 
+  const detailRequest = useRef(0);
   const loadDocDetail = useCallback(async (id: string) => {
     if (!id) return;
+    const request = ++detailRequest.current;
     try {
       const data = await fetchJson<{
         document: BackendDocument;
@@ -231,12 +301,13 @@ export function LegalAiWorkspace({
         entities: LegalEntity[];
         analysis: AnalysisReport | null;
       }>(`/api/ai-backend/documents/${encodeURIComponent(id)}`);
+      if (request !== detailRequest.current) return;
       setSelectedDoc(data.document || null);
       setChunks(Array.isArray(data.chunks) ? data.chunks : []);
       setEntities(Array.isArray(data.entities) ? data.entities : []);
       setAnalysis(data.analysis || null);
     } catch {
-      setSelectedDoc(null);
+      if (request === detailRequest.current) setStatusMsg("Unable to refresh this document. Please retry.");
     }
   }, []);
 
@@ -330,16 +401,21 @@ export function LegalAiWorkspace({
     }
   };
 
-  const handleTriggerAnalysis = async () => {
-    if (!selectedDocId) return;
+  const handleTriggerAnalysis = async (typed = false) => {
+    if (typed ? !caseText.trim() : !selectedDocId) return;
     setAnalyzing(true);
-    setStatusMsg("Dispatching LangGraph 6-agent legal analysis…");
+    setStatusMsg("Starting analysis…");
     try {
-      const res = await postJson<AnalysisReport>("/api/ai-backend/analysis", {
-        document_id: selectedDocId,
-      });
+      const res = await postJson<AnalysisReport>("/api/ai-backend/analysis",
+        typed ? { case_summary: caseText.trim() } : { document_id: selectedDocId }
+      );
+      if (typed && res.document_id) {
+        setCaseText("");
+        setSelectedDocId(res.document_id);
+        void loadDocuments();
+      }
       setAnalysis(res);
-      setStatusMsg("Multi-agent analysis queued. Critic Agent verification will update shortly.");
+      setStatusMsg("Analysis queued. The report will appear here when ready.");
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Unable to start analysis");
     } finally {
@@ -406,7 +482,7 @@ export function LegalAiWorkspace({
 
   const handleExplain = async () => {
     setExplaining(true);
-    setStatusMsg("Computing XGBoost prediction and exact SHAP feature attributions…");
+    setStatusMsg("Calculating demonstration feature contributions…");
     try {
       const report = await postJson<ExplainabilityReport>("/api/ai-backend/analytics", {
         document_id: explainDocId || null,
@@ -427,24 +503,6 @@ export function LegalAiWorkspace({
     [documents]
   );
 
-  const forwardCurrentReport = () => {
-    if (!analysis?.legal_report_md) return;
-    const digest = `${selectedDoc?.original_filename || "Case Brief"}\n\n${analysis.case_summary || ""}\n\n${analysis.legal_report_md.slice(0, 1200)}`;
-    if (typeof window !== "undefined") {
-      try {
-        window.sessionStorage.setItem("smart_attorney_ai_report_draft", digest);
-      } catch {
-        // ignore storage errors
-      }
-    }
-    if (onForwardReport) {
-      onForwardReport(digest);
-    } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(digest);
-      setStatusMsg("AI legal report summary copied to clipboard.");
-    }
-  };
-
   return (
     <div className="lai-wrap">
       <style>{AI_CSS}</style>
@@ -453,7 +511,7 @@ export function LegalAiWorkspace({
         sub={
           role === "lawyer"
             ? "Pakistani legal NER, Hybrid RAG corpus search, LangGraph analysis, Court Order drafting & SHAP explainability."
-            : "Upload legal briefs for plain-English multi-agent analysis, verified Pakistani case law, court order replies & outcome explainability."
+            : "Upload a document or describe your case, search the legal library and prepare drafts for lawyer review."
         }
         action={
           <div className="lai-actions">
@@ -497,7 +555,7 @@ export function LegalAiWorkspace({
                 <Pill>PDF / DOCX · up to 50 MB</Pill>
               </h3>
               <p className="mut" style={{ marginBottom: 12 }}>
-                Extracts court jurisdiction, parties, normalized Pakistani statutes, and runs 6-agent LangGraph verification.
+                Extract names, dates and statutes for analysis. Scanned documents need a readable text layer.
               </p>
               <input
                 ref={fileInputRef}
@@ -506,6 +564,18 @@ export function LegalAiWorkspace({
                 onChange={(e) => void handleUpload(e)}
                 disabled={uploading}
               />
+            </Card>
+
+            <Card>
+              <h3>Describe your case</h3>
+              <div className="f lai-stack">
+                <textarea aria-label="Case facts" rows={5} maxLength={25000}
+                  placeholder="What happened, who was involved, and what would you like to resolve?"
+                  value={caseText} disabled={analyzing} onChange={(e) => setCaseText(e.target.value)} />
+                <small className="mut">Your description will be saved with your documents.</small>
+                <button className="btn p" type="button" disabled={analyzing || !caseText.trim()}
+                  onClick={() => void handleTriggerAnalysis(true)}>Analyze written case</button>
+              </div>
             </Card>
 
             <Card>
@@ -541,7 +611,7 @@ export function LegalAiWorkspace({
           </div>
 
           <div className="lai-stack">
-            {!selectedDoc ? (
+            {!selectedDoc || selectedDoc.id !== selectedDocId ? (
               <EmptyState title="Select a document" text="Choose a document on the left to inspect extracted legal entities and run multi-agent analysis." />
             ) : (
               <>
@@ -554,7 +624,7 @@ export function LegalAiWorkspace({
                     <button
                       className="btn p"
                       type="button"
-                      disabled={analyzing || (selectedDoc.status !== "EXTRACTED" && selectedDoc.status !== "ANALYZED")}
+                      disabled={analyzing || analysis?.status === "PENDING" || analysis?.status === "RUNNING" || (selectedDoc.status !== "EXTRACTED" && selectedDoc.status !== "ANALYZED")}
                       onClick={() => void handleTriggerAnalysis()}
                     >
                       {analyzing ? "Starting…" : analysis ? "Re-run Multi-Agent Analysis" : "Run Multi-Agent Analysis"}
@@ -583,6 +653,7 @@ export function LegalAiWorkspace({
                       Delete
                     </button>
                   </div>
+                  {selectedDoc.failure_reason && <p role="alert">{selectedDoc.failure_reason}</p>}
                   <p className="mut">
                     Chunks extracted: <b>{selectedDoc.chunks_count ?? chunks.length}</b> · Legal entities:{" "}
                     <b>{selectedDoc.entities_count ?? entities.length}</b>
@@ -608,30 +679,28 @@ export function LegalAiWorkspace({
                   <h3>
                     <span>Multi-Agent Report & Critic Audit (Module 4.4)</span>
                     {analysis ? (
-                      <Pill tone={analysis.verified ? "ok" : "w"}>
-                        {analysis.verified ? "Citations Verified" : analysis.status}
+                      <Pill tone={analysis.verified && analysis.agent_trace?.review_required === false ? "ok" : "w"}>
+                        {analysis.status !== "COMPLETED" ? analysis.status : analysis.verified && analysis.agent_trace?.review_required === false ? "Citation matches found" : "Lawyer review required"}
                       </Pill>
                     ) : null}
                   </h3>
                   {!analysis ? (
                     <p className="mut">
-                      Click <b>Run Multi-Agent Analysis</b> once extraction completes to generate a plain-English report with verified Pakistani precedents.
+                      Click <b>Run Multi-Agent Analysis</b> once extraction completes to generate a report for lawyer review.
                     </p>
                   ) : (
                     <div className="lai-stack">
+                      {analysis.agent_trace?.draft_mode === "template" && <small className="mut">Template report · AI drafting unavailable</small>}
+                      {analysis.agent_trace?.error && <p role="alert">{analysis.agent_trace.error}</p>}
                       {analysis.case_summary ? <p>{analysis.case_summary}</p> : null}
                       {analysis.legal_report_md ? (
                         <div className="lai-pre">{analysis.legal_report_md}</div>
                       ) : (
                         <p className="mut">Analysis status: {analysis.status}…</p>
                       )}
-                      {analysis.legal_report_md ? (
-                        <div className="lai-actions">
-                          <button className="btn p" type="button" onClick={forwardCurrentReport}>
-                            {role === "client" ? "Send Report to Lawyer Inquiry" : "Copy Report Summary"}
-                          </button>
-                        </div>
-                      ) : null}
+                      {analysis.legal_report_md && analysis.document_id === selectedDoc.id && (
+                        <ReportActions key={analysis.id} analysis={analysis} role={role} onShared={onForwardReport} />
+                      )}
                     </div>
                   )}
                 </Card>
@@ -681,7 +750,7 @@ export function LegalAiWorkspace({
                       <div className="lai-actions">
                         <Pill tone={hit.jurisdiction === "PK" ? "ok" : "w"}>{hit.jurisdiction}</Pill>
                         <Pill>{hit.doc_type}</Pill>
-                        <Pill>RRF {Number(hit.relevance_score ?? hit.score).toFixed(4)}</Pill>
+                        <Pill>{hit.retrieval_mode === "keyword" ? "Keyword" : "Hybrid"} {Number(hit.relevance_score ?? hit.score).toFixed(4)}</Pill>
                       </div>
                     </h3>
                     <p style={{ fontWeight: 700, marginBottom: 6 }}>{hit.citation}</p>
@@ -755,7 +824,7 @@ export function LegalAiWorkspace({
                   <span>{currentReply.order_type.replace(/_/g, " ")}</span>
                   <div className="lai-actions">
                     <Pill tone={currentReply.verified ? "ok" : "w"}>
-                      {currentReply.verified ? "Citations Verified" : "Review Warnings"}
+                      {currentReply.verified ? "Citation matches found" : "Review Warnings"}
                     </Pill>
                     <a
                       className="btn p"
@@ -795,7 +864,7 @@ export function LegalAiWorkspace({
                       <p>{r.order_type.replace(/_/g, " ")}</p>
                       <small className="mut">{r.issuing_court || r.applicable_procedure}</small>
                     </div>
-                    <Pill tone={r.verified ? "ok" : "w"}>{r.verified ? "Verified" : "Draft"}</Pill>
+                    <Pill tone={r.verified ? "ok" : "w"}>{r.verified ? "Citation matches" : "Draft"}</Pill>
                   </button>
                 ))}
               </Card>
@@ -810,17 +879,18 @@ export function LegalAiWorkspace({
             <div className="grid g4">
               <div className="card stat"><span>AI Documents</span><b>{analyticsSummary.total_documents}</b></div>
               <div className="card stat"><span>Analyzed Cases</span><b>{analyticsSummary.analyzed_documents}</b></div>
-              <div className="card stat"><span>Corpus Authorities</span><b>{analyticsSummary.total_corpus_chunks}</b></div>
+              <div className="card stat"><span>Corpus passages</span><b>{analyticsSummary.total_corpus_chunks}</b></div>
               <div className="card stat">
-                <span>Avg Outcome Score</span>
-                <b>{analyticsSummary.average_success_probability != null ? `${analyticsSummary.average_success_probability}%` : "—"}</b>
+                <span>Average demo score</span>
+                <b>{analyticsSummary.average_success_probability != null ? `${analyticsSummary.average_success_probability}/100` : "—"}</b>
               </div>
             </div>
           ) : null}
 
           <div className="lai-split">
             <Card>
-              <h3><span>Run XGBoost + SHAP Attribution (Module 4.6)</span></h3>
+              <h3><span>Explore document features</span></h3>
+              <p className="lai-disclaimer">This model uses synthetic examples. It cannot estimate your chance of winning or assess the merits of your case.</p>
               <div className="f" style={{ display: "grid", gap: 12 }}>
                 <div>
                   <label>Analyze Extracted Document (optional)</label>
@@ -853,16 +923,16 @@ export function LegalAiWorkspace({
 
             <div className="lai-stack">
               {!currentExplain ? (
-                <EmptyState title="No SHAP report yet" text="Select a document or enter case facts to inspect the top 5 outcome drivers." />
+                <EmptyState title="No SHAP report yet" text="Select a document or enter case facts to inspect the top five document features." />
               ) : (
                 <Card>
                   <h3>
-                    <span>Outcome Prediction & SHAP Drivers</span>
+                    <span>Illustrative score and SHAP drivers</span>
                     <Pill tone={statusTone(currentExplain.risk_band)}>{currentExplain.risk_band}</Pill>
                   </h3>
                   <div className="lai-prob-box">
-                    <b>{currentExplain.predicted_probability}%</b>
-                    <span className="mut">XGBoost alignment score (SHAP base log-odds: {currentExplain.base_value})</span>
+                    <b>{currentExplain.predicted_probability}</b>
+                    <span className="mut">Demo points out of 100 (base log-odds: {currentExplain.base_value})</span>
                   </div>
                   <p style={{ marginBottom: 14 }}>{currentExplain.plain_english_explanation}</p>
 

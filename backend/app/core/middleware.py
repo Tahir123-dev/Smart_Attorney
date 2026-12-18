@@ -58,7 +58,11 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > self.max_bytes:
+        # The file limit is enforced on the file itself in validate_file.
+        # Leave room for multipart boundaries and headers at exactly 50 MiB.
+        multipart = request.headers.get("content-type", "").lower().startswith("multipart/form-data")
+        limit = self.max_bytes + (64 * 1024 if multipart else 0)
+        if content_length and int(content_length) > limit:
             return Response(
                 content="Request body too large",
                 status_code=413,

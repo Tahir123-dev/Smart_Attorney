@@ -281,6 +281,11 @@ export function InboxMailList({
             {detail.kind === "inquiry" ? (
               <>
                 <p className="mail-modal-text">{metaText(detail.meta, "description", detail.preview) || "No message text."}</p>
+                {detail.meta.hasReport === true && (
+                  <a className="btn p" href={"/api/client/inquiries/report?inquiryId=" + encodeURIComponent(metaText(detail.meta, "recordId"))} download>
+                    Download full AI report
+                  </a>
+                )}
                 <div className="mail-detail-grid">
                   {detail.company || metaText(detail.meta, "company") ? <div><small>Company</small><b>{detail.company || metaText(detail.meta, "company")}</b></div> : null}
                   {metaText(detail.meta, "practiceArea") ? <div><small>Practice area</small><b>{metaText(detail.meta, "practiceArea")}</b></div> : null}

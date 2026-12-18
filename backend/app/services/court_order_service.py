@@ -10,7 +10,7 @@ import structlog
 from app.config import settings
 from app.services.nlp_pipeline import LegalEntityExtraction, NLPPipeline
 from app.services.rag_pipeline import RAGPipeline
-from app.utils.text_processing import extract_citation_patterns, sanitize_text, wrap_user_content
+from app.utils.text_processing import audit_citations, redact_citations, sanitize_text, wrap_user_content
 
 logger = structlog.get_logger(__name__)
 
@@ -106,6 +106,18 @@ class CourtOrderService:
 
     def classify_order(self, text: str) -> tuple[str, str]:
         """Classify the incoming legal notice/order and map its procedural framework."""
+        # An explicit notice heading takes precedence over background terms.
+        heading = re.search(
+            r"\b(?P<SHOW_CAUSE_ORDER>show[\s-]*cause\s+(?:notice|order))\b"
+            r"|\b(?P<CRIMINAL_SUMMONS>criminal\s+summons)\b"
+            r"|\b(?P<REGULATORY_ORDER>regulatory\s+order)\b"
+            r"|\b(?P<INTERIM_INJUNCTION>(?:temporary|interim)\s+injunction)\b"
+            r"|\b(?P<FIR>first\s+information\s+report)\b", text, re.I
+        )
+        if heading:
+            for _, kind, procedure in self.ORDER_RULES:
+                if kind == heading.lastgroup:
+                    return kind, procedure
         for pattern, order_type, procedure in self.ORDER_RULES:
             if re.search(pattern, text, re.IGNORECASE):
                 return order_type, procedure
@@ -116,12 +128,14 @@ class CourtOrderService:
 
     def extract_deadline(self, text: str) -> str | None:
         """Extract stated deadline or next hearing date from an order or notice."""
-        patterns = [
-            r"(?:within|on\s+or\s+before|fixed\s+for|next\s+date\s+of\s+hearing|returnable\s+(?:on|for))\s*[:\-]?\s*([0-9]{1,2}\s+(?:days|weeks)|[0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})",
-            r"(?:deadline|appear\s+on)\s*[:\-]?\s*([0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{2,4}|[0-9]{1,2}\s+days)",
-        ]
-        for pat in patterns:
-            match = re.search(pat, text, re.IGNORECASE)
+        duration = r"\d{1,3}\s+(?:(?:working|business)\s+)?(?:days?|weeks?|months?)"
+        date = (r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}"
+                r"|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4}")
+        # Prioritize reply instructions over a separately listed hearing date.
+        for term in (r"(?:reply|respond|file|submit)(?:\s+\w+){0,4}?\s+(?:by|within|on or before)"
+                     r"|deadline|no later than|within|on or before",
+                     r"fixed for|next date of hearing|returnable (?:on|for)|appear on"):
+            match = re.search(rf"\b(?:{term})\s*[:\-]?\s*({duration}|{date})\b", text, re.I)
             if match:
                 return match.group(1).strip()
         return None
@@ -187,12 +201,11 @@ class CourtOrderService:
                 retrieved=retrieved,
             )
 
-        input_citations = extract_citation_patterns(cleaned)
-        if case_number:
-            input_citations.append(case_number)
         verified, warnings, cleaned_draft = self._verify_citations(
-            draft_md, retrieved, extra_allowed=input_citations
+            draft_md, retrieved, case_number=entities.case_number
         )
+        if COURT_ORDER_DISCLAIMER not in cleaned_draft:
+            cleaned_draft += f"\n\n> {COURT_ORDER_DISCLAIMER}"
 
         metadata = {
             "jurisdiction_city": entities.jurisdiction_city,
@@ -206,7 +219,7 @@ class CourtOrderService:
 
         return GeneratedCourtOrderReply(
             order_type=order_type,
-            applicable_procedure=procedure,
+            applicable_procedure=redact_citations(procedure, audit_citations(procedure, retrieved)[1]),
             issuing_court=issuing_court,
             case_number=case_number,
             response_deadline=deadline,
@@ -259,7 +272,7 @@ class CourtOrderService:
             f"Respondent: {respondent_name or ', '.join(respondents)}\n"
             f"Respondent CNIC: {respondent_cnic or '[CNIC Placeholder]'}\n"
             f"Counsel: {counsel_name or '[Advocate Name / Bar Council No.]'}\n\n"
-            f"Verified Corpus Authorities:\n{corpus_block}\n\n"
+            f"Retrieved Corpus Authorities:\n{corpus_block}\n\n"
             f"Incoming Order/Notice:\n{safe_order}\n\n"
             f"Additional Respondent Context:\n{safe_facts}\n"
         )
@@ -352,7 +365,7 @@ class CourtOrderService:
             f"### PRELIMINARY LEGAL OBJECTIONS\n\n"
             f"1. That the present proceedings require strict scrutiny under **{statutes_line}** ({provisions_line}) and "
             f"settled principles of due process guaranteed under Article 10-A of the Constitution of Pakistan, 1973.{facts_note}\n\n"
-            f"### LEGAL ARGUMENTS & VERIFIED AUTHORITIES\n\n"
+            f"### LEGAL ARGUMENTS & RETRIEVED AUTHORITIES\n\n"
             f"3. That the Respondent relies upon the following retrieved legal authorities:\n"
             f"{authorities_md}\n\n"
             f"4. That in light of the foregoing statutory framework and binding/persuasive precedents, no adverse coercive "
@@ -373,39 +386,14 @@ class CourtOrderService:
         self,
         draft_md: str,
         retrieved: list[dict[str, Any]],
-        extra_allowed: list[str] | None = None,
+        case_number: str | None = None,
     ) -> tuple[bool, list[str], str]:
-        """Deterministic Critic check ensuring draft citations match retrieved corpus."""
-        corpus_citations = {
-            str(item.get("citation", "")).lower().strip()
-            for item in retrieved
-            if item.get("citation")
-        }
-        if extra_allowed:
-            for item in extra_allowed:
-                if item and str(item).strip():
-                    corpus_citations.add(str(item).lower().strip())
-        corpus_text = " ".join(
-            f"{item.get('citation', '')} {item.get('content', '')}" for item in retrieved
-        ).lower()
-
-        found = extract_citation_patterns(draft_md)
-        warnings: list[str] = []
-        cleaned = draft_md
-
-        for cite in found:
-            low = cite.lower()
-            is_grounded = any(low in c or c in low for c in corpus_citations) or (low in corpus_text)
-            if not is_grounded:
-                warnings.append(f"Unverified citation quarantined: {cite}")
-                cleaned = re.sub(
-                    re.escape(cite),
-                    f"[UNVERIFIED CITATION REMOVED: {cite}]",
-                    cleaned,
-                    flags=re.IGNORECASE,
-                )
-
-        return len(warnings) == 0, warnings, cleaned
+        verified, invalid = audit_citations(draft_md, retrieved, case_number)
+        warnings = [f"Unverified citation removed: {cite}" for cite in invalid]
+        if not verified and not warnings:
+            warnings.append("No recognized authority could be matched. Ask a lawyer to review the draft.")
+        cleaned = redact_citations(draft_md, invalid)
+        return verified, warnings, cleaned
 
     def export_docx(self, reply: GeneratedCourtOrderReply | Any) -> bytes:
         """Render the court order reply into an editable Microsoft Word (.docx) file."""
@@ -424,7 +412,7 @@ class CourtOrderService:
         meta_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         meta_p.add_run(
             f"Case / Reference: {reply.case_number or 'N/A'} | "
-            f"Type: {reply.order_type} | Procedure: {reply.applicable_procedure}"
+            f"Type: {reply.order_type}"
         )
 
         for raw_line in (reply.draft_reply_md or "").splitlines():
@@ -443,6 +431,10 @@ class CourtOrderService:
                 clean_line = line.replace("**", "").replace("*", "")
                 doc.add_paragraph(clean_line)
 
+        if not getattr(reply, "verified", False):
+            doc.add_paragraph("Lawyer review required. Citation checks were incomplete.")
+        if COURT_ORDER_DISCLAIMER not in (reply.draft_reply_md or ""):
+            doc.add_paragraph(COURT_ORDER_DISCLAIMER)
         buf = io.BytesIO()
         doc.save(buf)
         return buf.getvalue()

@@ -8,7 +8,7 @@ FYP Proposal Objective 2 (`Precision@10 > 0.80`) and Objective 6 (`< 45s` latenc
 2. Runs a Dense-Only vs. Sparse-Only vs. Hybrid RRF ablation directly against PostgreSQL
    (reusing 1 embedding vector per query — 25 embedding calls total).
 3. Optionally benchmarks live Document Upload -> MinIO AES-256-GCM encryption -> Celery
-   decryption & extraction latency against the `< 45s` proposal target, then cleans up.
+   extraction -> completed report latency against the `< 45s` proposal target, then cleans up.
 
 Outputs:
   - evaluation/rag_eval_results.json
@@ -164,7 +164,7 @@ async def run_dense_with_vec(
         SELECT id, citation, title, content, jurisdiction, doc_type, metadata,
                1 - (embedding <=> CAST(:vec AS vector)) AS sim_score
         FROM legal_corpus_chunks
-        WHERE {where_sql}
+        WHERE embedding IS NOT NULL AND {where_sql}
         ORDER BY embedding <=> CAST(:vec AS vector)
         LIMIT :top_n
     """
@@ -200,7 +200,7 @@ def chunks_to_dicts(chunks: list[ScoredChunk]) -> list[dict[str, Any]]:
 
 
 async def benchmark_e2e_upload(api_url: str, internal_key: str) -> dict[str, Any]:
-    """Measure live upload -> MinIO AES-256-GCM -> Celery extraction latency (< 45s target)."""
+    """Measure live upload -> MinIO AES-256-GCM -> Celery extraction -> completed report (< 45s target)."""
     from docx import Document as DocxDoc
 
     buf = io.BytesIO()
@@ -247,7 +247,7 @@ async def benchmark_e2e_upload(api_url: str, internal_key: str) -> dict[str, Any
         upload_ms = (time.perf_counter() - t0) * 1000
 
         status_val = "PENDING"
-        for _ in range(30):
+        while time.perf_counter() - t0 < 45:
             await asyncio.sleep(0.5)
             st = await client.get(f"{api_url}/api/v1/documents/{doc_id}/status", headers=headers)
             st.raise_for_status()
@@ -258,16 +258,54 @@ async def benchmark_e2e_upload(api_url: str, internal_key: str) -> dict[str, Any
 
         det = await client.get(f"{api_url}/api/v1/documents/{doc_id}", headers=headers)
         det_data = det.json() if det.status_code == 200 else {}
+        report_status = "NOT_STARTED"
+        if status_val in ("EXTRACTED", "ANALYZED"):
+            response = await client.post(
+                f"{api_url}/api/v1/analysis/", headers=headers, json={"document_id": doc_id}
+            )
+            response.raise_for_status()
+            analysis_id = response.json()["id"]
+            report_status = "PENDING"
+            while time.perf_counter() - t0 < 45:
+                await asyncio.sleep(0.5)
+                status = await client.get(f"{api_url}/api/v1/analysis/{analysis_id}", headers=headers)
+                status.raise_for_status()
+                analysis = status.json()
+                report_status = analysis["status"]
+                if report_status == "COMPLETED" and not (analysis.get("legal_report_md") or "").strip():
+                    report_status = "EMPTY"
+                if report_status not in ("PENDING", "RUNNING"):
+                    break
+        report_s = time.perf_counter() - t0
 
-    # Clean up benchmark document row from PostgreSQL
+    if status_val in ("EXTRACTED", "ANALYZED", "FAILED") and report_status not in ("PENDING", "RUNNING"):
+        await cleanup_benchmark(doc_id)
+    else:
+        print(f"[Eval] Timed out. Leaving active benchmark job {doc_id} in place.")
+
+    return {
+        "status": status_val,
+        "upload_ms": round(upload_ms, 1),
+        "total_extract_seconds": round(extract_s, 2),
+        "report_status": report_status,
+        "total_report_seconds": round(report_s, 2),
+        "under_45s_target": report_status == "COMPLETED" and report_s < 45.0,
+        "storage_backend": up_data.get("storage_backend"),
+        "is_encrypted": up_data.get("is_encrypted"),
+        "chunks_count": det_data.get("chunks_count", 0),
+        "entities_count": det_data.get("entities_count", 0),
+    }
+
+
+async def cleanup_benchmark(doc_id: str) -> None:
     async with async_session_factory() as session:
         row = (
             await session.execute(
-                text("SELECT storage_key, storage_backend FROM documents WHERE id = CAST(:id AS uuid)"),
+                text("SELECT storage_key, storage_backend FROM documents WHERE id = CAST(:id AS uuid) AND owner_user_id = 'eval-benchmark-user'"),
                 {"id": doc_id},
             )
         ).one_or_none()
-        await session.execute(text("DELETE FROM documents WHERE id = CAST(:id AS uuid)"), {"id": doc_id})
+        await session.execute(text("DELETE FROM documents WHERE id = CAST(:id AS uuid) AND owner_user_id = 'eval-benchmark-user'"), {"id": doc_id})
         await session.commit()
 
     # Best-effort cleanup of MinIO object if stored there
@@ -286,18 +324,7 @@ async def benchmark_e2e_upload(api_url: str, internal_key: str) -> dict[str, Any
             )
             s3.delete_object(Bucket=os.environ.get("MINIO_BUCKET") or "smart-attorney-docs", Key=row.storage_key)
         except Exception:
-            pass
-
-    return {
-        "status": status_val,
-        "upload_ms": round(upload_ms, 1),
-        "total_extract_seconds": round(extract_s, 2),
-        "under_45s_target": extract_s < 45.0,
-        "storage_backend": up_data.get("storage_backend"),
-        "is_encrypted": up_data.get("is_encrypted"),
-        "chunks_count": det_data.get("chunks_count", 0),
-        "entities_count": det_data.get("entities_count", 0),
-    }
+            print("[Eval] Unable to remove the benchmark object from storage.")
 
 
 def aggregate_metrics(per_query: list[dict[str, Any]]) -> dict[str, Any]:
@@ -320,6 +347,7 @@ def render_markdown_report(results: dict[str, Any]) -> str:
     lat = results["latency_ms"]
     e2e = results.get("e2e_upload_benchmark")
 
+    retrieval_modes = ", ".join(sorted({r.get("retrieval_mode", "unknown") for r in results["per_query_api"]}))
     p10_pass = "PASS" if api_m["precision_at_10"] > 0.80 else "NEEDS IMPROVEMENT"
 
     lines = [
@@ -329,10 +357,12 @@ def render_markdown_report(results: dict[str, Any]) -> str:
         f"- **Corpus Size:** `{corpus['total_chunks']}` chunks (`PK STATUTE`: {corpus['by_group'].get('PK/STATUTE', 0)}, "
         f"`PK JUDGMENT`: {corpus['by_group'].get('PK/JUDGMENT', 0)}, `IN JUDGMENT`: {corpus['by_group'].get('IN/JUDGMENT', 0)}, "
         f"`UK JUDGMENT`: {corpus['by_group'].get('UK/JUDGMENT', 0)})",
-        f"- **Embedding Model:** `{results['embedding_model']}` (`{results['embedding_dimensions']}` dims) + PostgreSQL `pgvector` HNSW + `tsvector` GIN",
+        f"- The API used {retrieval_modes} retrieval. The configured embedding model is {results['embedding_model']}.",
         f"- **Proposal Objective 2 (`Precision@10 > 0.80`):** **`{api_m['precision_at_10']:.4f}` ({p10_pass})**",
         "",
-        "## 1. Retrieval Ablation Summary (25 Curated Legal Queries)",
+        "The default queries were used during tuning. Broad source and keyword matches do not establish legal correctness.",
+        "",
+        f"## 1. Retrieval comparison across {api_m['queries']} queries",
         "",
         "| Retrieval Mode | Precision@10 | Precision@5 | MRR@10 | Hit@1 | Hit@5 | Hit@10 |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -341,8 +371,10 @@ def render_markdown_report(results: dict[str, Any]) -> str:
         ("Dense Only (`pgvector` HNSW)", "dense_only"),
         ("Sparse Only (PostgreSQL `tsvector`)", "sparse_only"),
         ("Hybrid RRF + PK Priority (DB Direct)", "hybrid_rrf_db"),
-        ("**Live API Hybrid RAG (`/api/v1/search/`)**", "hybrid_api"),
+        ("**Live API search (`/api/v1/search/`)**", "hybrid_api"),
     ]:
+        if key not in ablation:
+            continue
         m = ablation[key]
         lines.append(
             f"| {label} | {m['precision_at_10']:.4f} | {m['precision_at_5']:.4f} | "
@@ -351,7 +383,7 @@ def render_markdown_report(results: dict[str, Any]) -> str:
 
     lines.extend([
         "",
-        "## 1b. Breakdown by Query Type (Live API Hybrid RAG)",
+        "## 1b. Breakdown by Query Type (Live API search)",
         "",
         "| Query Subset | Queries | Precision@10 | Precision@5 | MRR@10 | Hit@1 | Hit@10 |",
         "| :--- | :-: | :---: | :---: | :---: | :---: | :---: |",
@@ -387,16 +419,18 @@ def render_markdown_report(results: dict[str, Any]) -> str:
             "",
             "| Check | Measured Result |",
             "| :--- | :--- |",
-            f"| Pipeline Status | `{e2e['status']}` |",
+            f"| Extraction / report | {e2e['status']} / {e2e.get('report_status', 'NOT_MEASURED')} |",
             f"| Storage Backend & Encryption | `{e2e['storage_backend']}` (AES-256-GCM encrypted: `{e2e['is_encrypted']}`) |",
             f"| Upload API Latency | `{e2e['upload_ms']} ms` |",
-            f"| Full Upload → MinIO → Celery Decrypt → Chunk & NER | **`{e2e['total_extract_seconds']} s`** (Target `< 45s`: **{'PASS' if e2e['under_45s_target'] else 'FAIL'}**) |",
+            f"| Upload through extraction | {e2e['total_extract_seconds']} s |",
+            f"| Upload through report (under 45 s) | {e2e.get('total_report_seconds', 'unmeasured')} s "
+            f"({'PASS' if e2e.get('report_status') == 'COMPLETED' and e2e['under_45s_target'] else 'NOT MET'}) |",
             f"| Extracted Output | `{e2e['chunks_count']}` chunks, `{e2e['entities_count']}` Pakistani legal entities |",
             "",
         ])
 
     lines.extend([
-        "## 4. Per-Query Breakdown (Live API Hybrid RAG)",
+        "## 4. Per-Query Breakdown (Live API search)",
         "",
         "| ID | Category | P@10 | P@5 | MRR@10 | Latency | Top-1 Citation |",
         "| :-: | :--- | :---: | :---: | :---: | :---: | :--- |",
@@ -455,7 +489,7 @@ async def run_evaluation(
                 jur = q.get("jurisdiction_filter")
                 payload = {"query": q["query"], "jurisdiction": jur, "top_k": 10}
 
-                # A. Live API Hybrid RAG call + latency measurement
+                # A. Live API search call + latency measurement
                 t0 = time.perf_counter()
                 resp = await http_client.post(f"{api_url}/api/v1/search/", headers=api_headers, json=payload)
                 ms = round((time.perf_counter() - t0) * 1000, 1)
@@ -469,19 +503,20 @@ async def run_evaluation(
                     "query_type": q.get("query_type", "statutory"),
                     "category": q["category"],
                     "query": q["query"],
+                    "retrieval_mode": api_items[0].get("retrieval_mode", "unknown") if api_items else "empty",
                     "latency_ms": ms,
                 })
                 per_query_api.append(api_score)
 
-                # B. Direct DB ablation (reuses 1 embedding vector for Dense + Hybrid RRF)
-                vec = await embed_query_once(http_client, q["query"])
-                dense_chunks = await run_dense_with_vec(session, vec, jurisdiction=jur, top_n=30)
+                # Score only retrieval modes available with this configuration.
                 sparse_chunks = await rag._sparse_search(q["query"], top_n=30, jurisdiction=jur)
-                fused_chunks = rag._reciprocal_rank_fusion(dense_chunks, sparse_chunks, k=60)
-
-                per_query_dense.append(score_ranked_list(chunks_to_dicts(dense_chunks[:10]), q, k=10))
                 per_query_sparse.append(score_ranked_list(chunks_to_dicts(sparse_chunks[:10]), q, k=10))
-                per_query_hybrid_db.append(score_ranked_list(chunks_to_dicts(fused_chunks[:10]), q, k=10))
+                if settings.OPENAI_API_KEY:
+                    vec = await embed_query_once(http_client, q["query"])
+                    dense_chunks = await run_dense_with_vec(session, vec, jurisdiction=jur, top_n=30)
+                    fused_chunks = rag._reciprocal_rank_fusion(dense_chunks, sparse_chunks, k=60)
+                    per_query_dense.append(score_ranked_list(chunks_to_dicts(dense_chunks[:10]), q, k=10))
+                    per_query_hybrid_db.append(score_ranked_list(chunks_to_dicts(fused_chunks[:10]), q, k=10))
 
                 print(
                     f"  [{idx:02d}/{len(queries)}] {q['id']} ({q['category']:28s}) "
@@ -489,14 +524,15 @@ async def run_evaluation(
                     f"lat={ms:6.1f}ms | top1={api_score['top_citations'][0]['citation'] if api_score['top_citations'] else '-'}"
                 )
                 # Gentle pacing to stay well below Gemini's 100 RPM free-tier limit
-                await asyncio.sleep(0.35)
+                if settings.OPENAI_API_KEY:
+                    await asyncio.sleep(0.35)
 
     e2e_result = None
     if run_e2e:
-        print("[Eval] Running live E2E upload -> MinIO -> Celery extraction latency probe...")
+        print("[Eval] Running live E2E upload -> MinIO -> Celery extraction -> report latency probe...")
         e2e_result = await benchmark_e2e_upload(api_url, internal_key)
         print(
-            f"[Eval] E2E Upload+Extract: {e2e_result['total_extract_seconds']}s "
+            f"[Eval] Upload to report {e2e_result['total_report_seconds']}s, {e2e_result['report_status']} "
             f"(backend={e2e_result['storage_backend']}, encrypted={e2e_result['is_encrypted']}, "
             f"chunks={e2e_result['chunks_count']}, entities={e2e_result['entities_count']})"
         )
@@ -520,10 +556,12 @@ async def run_evaluation(
             "by_group": by_group,
         },
         "modes": {
-            "dense_only": aggregate_metrics(per_query_dense),
-            "sparse_only": aggregate_metrics(per_query_sparse),
-            "hybrid_rrf_db": aggregate_metrics(per_query_hybrid_db),
-            "hybrid_api": aggregate_metrics(per_query_api),
+            name: aggregate_metrics(scores) for name, scores in (
+                ("dense_only", per_query_dense),
+                ("sparse_only", per_query_sparse),
+                ("hybrid_rrf_db", per_query_hybrid_db),
+                ("hybrid_api", per_query_api),
+            ) if scores
         },
         "by_query_type": by_qtype,
         "latency_ms": {
@@ -557,7 +595,7 @@ def main() -> None:
         type=str,
         default=os.environ.get("INTERNAL_API_KEY") or "smart-attorney-internal-key",
     )
-    parser.add_argument("--skip-e2e-upload", action="store_true", help="Skip live upload->MinIO->Celery timing probe")
+    parser.add_argument("--skip-e2e-upload", action="store_true", help="Skip live upload through report timing probe")
     args = parser.parse_args()
 
     asyncio.run(

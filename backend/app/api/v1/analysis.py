@@ -7,9 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_scoped_owner_id
+from app.core.security import get_request_user_id, get_scoped_owner_id
+from app.services.storage_service import storage_service
+from app.utils.text_processing import sanitize_text
 from app.database import get_db
 from app.models.analysis import AnalysisResult, AnalysisStatus
+from app.models.chunk import DocumentChunk
 from app.models.document import Document, DocumentStatus
 from app.schemas.analysis import (
     AnalysisRequest,
@@ -58,30 +61,39 @@ async def create_analysis(
     """Verify document is owned by caller and EXTRACTED/ANALYZED, create AnalysisResult, dispatch task."""
     owner_id = get_scoped_owner_id(request)
 
-    # ── Verify document exists and is ready ──────────────────────────
-    stmt = select(Document).where(Document.id == body.document_id)
-    if owner_id is not None:
-        stmt = stmt.where(Document.owner_user_id == owner_id)
-    result = await db.execute(stmt)
-    doc = result.scalar_one_or_none()
-    if doc is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found",
+    if body.case_summary:
+        content = sanitize_text(body.case_summary).encode("utf-8")
+        if not content:
+            raise HTTPException(status_code=422, detail="Enter readable case facts.")
+        filename = f"{uuid.uuid4()}.txt"
+        stored = await storage_service.save_document(filename, content, "text/plain")
+        doc = Document(
+            id=uuid.uuid4(), filename=filename, original_filename=f"Written case {filename[:8]}",
+            file_size_bytes=len(content), mime_type="text/plain", status=DocumentStatus.PENDING,
+            owner_user_id=owner_id or get_request_user_id(request),
+            storage_key=stored.storage_key, storage_backend=stored.storage_backend,
+            is_encrypted=stored.is_encrypted,
         )
-    if doc.status not in (DocumentStatus.EXTRACTED, DocumentStatus.ANALYZED):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                f"Document status is '{doc.status.value}'. "
-                "Analysis requires status EXTRACTED or ANALYZED."
-            ),
-        )
+        db.add(doc)
+    else:
+        stmt = select(Document).where(Document.id == body.document_id)
+        if owner_id is not None:
+            stmt = stmt.where(Document.owner_user_id == owner_id)
+        doc = (await db.execute(stmt)).scalar_one_or_none()
+        if doc is None:
+            raise HTTPException(status_code=404, detail="Document not found")
+        if doc.status not in (DocumentStatus.EXTRACTED, DocumentStatus.ANALYZED):
+            raise HTTPException(status_code=409, detail="Wait for successful document extraction.")
+        first = await db.execute(select(DocumentChunk.id).where(DocumentChunk.document_id == doc.id).limit(1))
+        if first.scalar_one_or_none() is None:
+            raise HTTPException(status_code=422, detail="The document contains no readable text.")
 
     # ── Create analysis record ───────────────────────────────────────
     analysis = AnalysisResult(
         document_id=doc.id,
         status=AnalysisStatus.PENDING,
+        verified=False,
+        retry_count=0,
     )
     db.add(analysis)
     await db.commit()  # commit immediately before queuing task
@@ -94,10 +106,20 @@ async def create_analysis(
     )
 
     # ── Dispatch Celery task ─────────────────────────────────────────
-    celery_app.send_task(
-        "app.workers.tasks.run_analysis_task",
-        args=[str(analysis.id), str(doc.id)],
-    )
+    try:
+        celery_app.send_task(
+            "app.workers.tasks.run_analysis_task",
+            args=[str(analysis.id), str(doc.id), bool(body.case_summary)],
+        )
+    except Exception as exc:
+        message = "The analysis queue is unavailable. Please try again later."
+        analysis.status = AnalysisStatus.FAILED
+        analysis.agent_trace = {"error": message}
+        if body.case_summary:
+            doc.status = DocumentStatus.FAILED
+            doc.failure_reason = message
+        await db.commit()
+        raise HTTPException(status_code=503, detail=message) from exc
 
     return AnalysisResponse.model_validate(analysis)
 

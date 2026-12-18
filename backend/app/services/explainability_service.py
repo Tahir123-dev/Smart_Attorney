@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import math
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,41 +35,40 @@ except ImportError:
 
 
 EXPLAINABILITY_DISCLAIMER = (
-    "DISCLAIMER: This prediction and SHAP feature attribution are statistical AI estimates generated "
-    "from extracted document signals and legal corpus similarity. They do NOT constitute legal advice "
-    "or a guarantee of judicial outcome. Consult a verified advocate before making litigation decisions."
+    "DISCLAIMER: This demonstration model uses synthetic examples. Its score measures document signals only. "
+    "It cannot estimate the chance of winning or assess the merits of your case. This is not legal advice."
 )
 
 FEATURE_SPEC: list[tuple[str, str, str]] = [
     (
         "statutory_alignment",
-        "Statutory Basis Clarity",
-        "Presence of specific Pakistani statutes and exact statutory sections supporting the claim or defense.",
+        "Statute mentions",
+        "Presence of specific Pakistani statutes and exact statutory sections mentioned in the document.",
     ),
     (
         "precedent_support",
-        "Precedent & Authority Support",
-        "Similarity and binding authority weight from Supreme Court/High Court judgments retrieved via Hybrid RAG.",
+        "Retrieved text overlap",
+        "Overlap between words in your submission and the retrieved material. This does not establish legal relevance.",
     ),
     (
         "documentary_evidence",
         "Documentary Completeness",
-        "Structured legal sections, factual detail density, and verifiable timeline coverage in the filing.",
+        "Length, number of chunks and recognized headings. This does not measure evidence quality.",
     ),
     (
         "procedural_compliance",
-        "Procedural Compliance",
-        "Alignment with CPC/CrPC notice, cause title, verification, and pleading formalities.",
+        "Document structure",
+        "Presence of named parties, a heading and a request for relief.",
     ),
     (
         "limitation_timeliness",
-        "Limitation & Timeliness",
-        "Whether disputed dates and filing posture indicate timely action within statutory limitation windows.",
+        "Date information",
+        "Whether dates or time limits are mentioned. No deadlines are calculated.",
     ),
     (
         "jurisdiction_clarity",
         "Jurisdictional Clarity",
-        "Explicit identification of competent court, bench, and territorial jurisdiction city.",
+        "Whether a court and city were recognized.",
     ),
     (
         "financial_substantiation",
@@ -78,7 +77,7 @@ FEATURE_SPEC: list[tuple[str, str, str]] = [
     ),
     (
         "interim_urgency",
-        "Urgency & Balance of Convenience",
+        "Urgency terms",
         "Indicators of prima facie urgency, irreparable harm, or grounds for further inquiry.",
     ),
 ]
@@ -97,7 +96,7 @@ class ExplainabilityOutput:
 
 
 class ExplainabilityService:
-    """Module 4.6: XGBoost Case Outcome Predictor + Exact SHAP TreeExplainer."""
+    """Demonstrate contributions to a synthetic model of document features."""
 
     _cached_model: Any = None
     _cached_explainer: Any = None
@@ -169,12 +168,11 @@ class ExplainabilityService:
         sections = await self.nlp.classify_sections(text)
         rag_hits = await self.rag.search(query=text[:400] or "Pakistani legal relief", top_k=5)
 
-        avg_rag_score = (
-            sum(float(hit.get("score", 0.0)) for hit in rag_hits) / len(rag_hits)
-            if rag_hits
-            else 0.0
-        )
-        has_pk_authority = any(hit.get("jurisdiction") == "PK" for hit in rag_hits)
+        # Normalized ranking scores always give the first hit 1.0, even if
+        # unrelated. Use observable word overlap, never a merits estimate.
+        terms = set(re.findall(r"[a-z]{4,}", text.lower())) - RAGPipeline._SPARSE_STOPWORDS
+        overlap = max((len(terms.intersection(re.findall(r"[a-z]{4,}", hit.get("content", "").lower())))
+                       for hit in rag_hits), default=0) / max(1, len(terms))
 
         statute_count = len(entities.invoked_statutes) + len(entities.statutory_provisions)
         section_types = {s.section_type for s in sections}
@@ -182,9 +180,7 @@ class ExplainabilityService:
 
         computed = {
             "statutory_alignment": min(0.95, 0.25 + 0.16 * statute_count),
-            "precedent_support": min(
-                0.95, 0.25 + min(0.55, avg_rag_score * 8.0) + (0.15 if has_pk_authority else 0.0)
-            ),
+            "precedent_support": min(0.95, overlap),
             "documentary_evidence": min(
                 0.95, 0.22 + 0.08 * min(chunk_count, 5) + 0.08 * len(section_types) + min(0.2, len(text) / 6000)
             ),
@@ -283,11 +279,11 @@ class ExplainabilityService:
 
         prob_pct = round(prob * 100.0, 1)
         if prob >= 0.68:
-            risk_band = "Strong"
+            risk_band = "High signal count"
         elif prob >= 0.45:
             risk_band = "Moderate"
         else:
-            risk_band = "Challenging"
+            risk_band = "Low signal count"
 
         explanation = await self._build_plain_english_explanation(
             prob_pct=prob_pct,
@@ -323,14 +319,14 @@ class ExplainabilityService:
                     [
                         SystemMessage(
                             content=(
-                                "Explain these exact XGBoost + SHAP legal outcome drivers in clear, plain English "
+                                "Explain these document features from a synthetic demonstration model in clear, plain English "
                                 "for a Pakistani citizen without legal jargon. Keep it concise (2 short paragraphs) "
-                                "and remind them this is an AI estimate, not legal advice."
+                                "Never infer merits, legal compliance, timeliness or the likelihood of winning."
                             )
                         ),
                         HumanMessage(
                             content=(
-                                f"Predicted Probability: {prob_pct}% ({risk_band})\n"
+                                f"Demo score: {prob_pct}/100 ({risk_band})\n"
                                 f"Top 5 SHAP Feature Contributions:\n{factors_text}"
                             )
                         ),
@@ -351,14 +347,14 @@ class ExplainabilityService:
             else "No single feature currently provides a strong upward push."
         )
         neg_phrase = (
-            f" Key areas pulling the score down or needing stronger documentation include {', '.join(negatives[:3])}."
+            f" Features lowering the demonstration score include {', '.join(negatives[:3])}."
             if negatives
             else " None of the top factors are exerting a negative drag."
         )
         top_driver = top_5[0]
         return (
-            f"Based on exact SHAP attribution over the extracted legal indicators, the model estimates a "
-            f"{prob_pct}% ({risk_band}) preliminary alignment score. {pos_phrase}{neg_phrase} "
+            f"The demonstration model gives the document "
+            f"{prob_pct}/100 for its recorded features. {pos_phrase}{neg_phrase} "
             f"The single largest contributor is {top_driver['label']} ({top_driver['impact_percent']}% of total "
             f"attribution, SHAP {top_driver['shap_value']:+.3f})."
         )

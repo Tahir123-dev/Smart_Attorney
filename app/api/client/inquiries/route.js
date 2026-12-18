@@ -1,4 +1,5 @@
 import mongoose from "mongoose"
+import { fetchAiBackend } from "../../../../lib/ai-backend"
 import { getChatProfile } from "../../../../lib/chat-auth"
 import { connectToDatabase } from "../../../../lib/db"
 import { sendEmail } from "../../../../lib/email"
@@ -47,11 +48,15 @@ export async function POST(request) {
     return Response.json({ error: "Invalid request body" }, { status: 400 })
   }
 
+  const analysisId = text(body.analysisId, 64)
+  if (analysisId && (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(analysisId) || body.shareReport !== true)) {
+    return Response.json({ error: "Confirm sharing the complete report." }, { status: 400 })
+  }
   const recipientId = text(body.recipientId, 200)
   const recipientName = text(body.recipientName, 200)
   const recipientEmail = text(body.recipientEmail, 200)
   const title = text(body.title, 240) || "New query"
-  const description = text(body.description, 4000)
+  const description = analysisId ? "Please review my attached AI report before our consultation." : text(body.description, 4000)
   const requestedType = text(body.proposalType, 40).toLowerCase()
   const proposalType = ["proposal", "engagement letter", "query"].includes(requestedType) ? requestedType : "query"
   if (!recipientId || !recipientName || !description) {
@@ -61,6 +66,9 @@ export async function POST(request) {
   const mailKeyword = isMailKeyword(recipientId) || isMailKeyword(recipientName) || text(body.channel, 40) === "email"
   try {
     await connectToDatabase()
+    if (analysisId && mailKeyword) {
+      return Response.json({ error: "Reports can only be shared with approved professionals in the app." }, { status: 400 })
+    }
     if (mailKeyword) {
       const recipients = await adminEmailRecipients()
       if (!recipients.length) return Response.json({ error: "No support mailbox is configured" }, { status: 500 })
@@ -90,16 +98,27 @@ export async function POST(request) {
       return Response.json({ error: "Send this query to a lawyer you have already messaged" }, { status: 403 })
     }
     const lawyer = await User.findById(recipientId).select("name email role approvalStatus").lean()
-    if (!lawyer || !["lawyer", "firm"].includes(String(lawyer.role || "")) || lawyer.approvalStatus === "pending" || lawyer.approvalStatus === "rejected") {
+    if (!lawyer || !["lawyer", "firm"].includes(String(lawyer.role || "")) || lawyer.approvalStatus !== "approved") {
       return Response.json({ error: "Send this query to a lawyer you have already messaged" }, { status: 403 })
     }
-    const conversation = await ChatConversation.findOne({ kind: "p2p", participants: { $all: [String(profile.id), recipientId] } }).lean()
-    if (!conversation) {
-      return Response.json({ error: "Send this query to a lawyer you have already messaged" }, { status: 403 })
-    }
-    const hasMessage = await ChatMessage.countDocuments({ conversationId: conversation._id }) > 0
-    if (!hasMessage) {
-      return Response.json({ error: "Send this query to a lawyer you have already messaged" }, { status: 403 })
+    let reportText
+    if (analysisId) {
+      // Resolve the caller's own report on the server. Never accept a client-supplied snapshot.
+      const response = await fetchAiBackend("/api/v1/analysis/" + analysisId, { user: profile })
+      if (!response.ok) return Response.json({ error: "Report unavailable." }, { status: response.status })
+      const report = await response.json()
+      if (report.status !== "COMPLETED" || !report.legal_report_md) {
+        return Response.json({ error: "Wait until the report has finished." }, { status: 409 })
+      }
+      const review = report.verified && report.agent_trace?.review_required === false
+        ? "Recognized citations matched retrieved sources. Lawyer review is still required."
+        : "Lawyer review required. Citation checks are incomplete."
+      reportText = [review, report.case_summary, report.legal_report_md].filter(Boolean).join("\n\n")
+    } else {
+      const conversation = await ChatConversation.findOne({ kind: "p2p", participants: { $all: [String(profile.id), recipientId] } }).lean()
+      if (!conversation || !(await ChatMessage.exists({ conversationId: conversation._id }))) {
+        return Response.json({ error: "Send this query to a lawyer you have already messaged" }, { status: 403 })
+      }
     }
 
     const created = await Inquiry.create({
@@ -111,7 +130,9 @@ export async function POST(request) {
       proposalType,
       status: "New",
       recipientId,
-      recipientName,
+      recipientName: lawyer.name || recipientName,
+      analysisId,
+      reportText,
       recipientEmail: lawyer.email || recipientEmail,
       assignedTo: recipientId,
       assignedEmail: lawyer.email || "",

@@ -1,7 +1,7 @@
 import { getChatProfile } from "../../../../lib/chat-auth"
 import { chatError, chatUnauthorized, databaseUnavailable } from "../../../../lib/chat-http"
 import { findConversation } from "../../../../lib/chat-service"
-import { chatChannels, subscribeChat } from "../../../../lib/chat-events"
+import { chatChannels, prepareChatRelay, subscribeChat } from "../../../../lib/chat-events"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -19,6 +19,7 @@ export async function GET(request) {
     return databaseUnavailable(error)
   }
 
+  await prepareChatRelay()
   const encoder = new TextEncoder()
   let unsubscribe = () => {}
   let heartbeat = null

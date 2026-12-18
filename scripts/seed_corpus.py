@@ -141,7 +141,7 @@ async def seed() -> None:
                 print(f"[{idx}/{len(SEED_DATA)}] Already exists: {item['citation']} (skipping)")
                 continue
 
-            emb = await rag.embed_text(item["content"])
+            emb = await rag.semantic_embedding(item["content"])
             chunk = LegalCorpusChunk(
                 jurisdiction=item["jurisdiction"],
                 doc_type=item["doc_type"],

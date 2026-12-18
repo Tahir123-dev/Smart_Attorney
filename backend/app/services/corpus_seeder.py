@@ -144,7 +144,7 @@ async def ensure_corpus_seeded(session: AsyncSession) -> int:
     rag = RAGPipeline(db_session=session)
     inserted = 0
     for item in DEFAULT_CORPUS_SEED:
-        embedding = await rag.embed_text(f"{item['title']} {item['content']}")
+        embedding = await rag.semantic_embedding(f"{item['title']} {item['content']}")
         chunk = LegalCorpusChunk(
             jurisdiction=item["jurisdiction"],
             doc_type=item["doc_type"],

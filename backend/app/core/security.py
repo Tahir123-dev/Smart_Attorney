@@ -38,7 +38,7 @@ async def validate_file(file: UploadFile, max_bytes: int) -> bytes:
 
     Returns the raw bytes on success; raises *HTTPException* on failure.
     """
-    data = await file.read()
+    data = await file.read(max_bytes + 1)
 
     # ── Size check ───────────────────────────────────────────────────
     if len(data) > max_bytes:

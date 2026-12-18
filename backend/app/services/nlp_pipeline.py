@@ -74,7 +74,7 @@ class NLPPipeline:
 
     PAKISTANI_CITIES = [
         "Islamabad", "Lahore", "Karachi", "Peshawar", "Quetta", "Rawalpindi",
-        "Faisalabad", "Multan", "Gujranwala", "Sialkot", "Bahawalpur", "Abbottabad"
+        "Faisalabad", "Multan", "Gujranwala", "Sialkot", "Bahawalpur", "Abbottabad", "Hyderabad", "Sukkur", "Gujrat", "Sargodha"
     ]
 
     async def extract_entities(self, text: str) -> LegalEntityExtraction:
@@ -89,7 +89,7 @@ class NLPPipeline:
             r"ISLAMABAD\s+HIGH\s+COURT|BALOCHISTAN\s+HIGH\s+COURT|"
             r"(?:COURT\s+OF\s+)?(?:SENIOR\s+)?CIVIL\s+JUDGE|"
             r"(?:COURT\s+OF\s+)?(?:ADDITIONAL\s+)?SESSIONS\s+JUDGE|"
-            r"FAMILY\s+COURT|BANKING\s+COURT|LABOUR\s+COURT))\b",
+            r"DISTRICT\s+COURT|FAMILY\s+COURT|BANKING\s+COURT|LABOUR\s+COURT))\b",
             text,
             flags=re.IGNORECASE,
         )
@@ -99,12 +99,13 @@ class NLPPipeline:
             entities.append(ExtractedEntity("COURT", c_name, 0.95, court_match.start(), court_match.end()))
 
         # 2. Jurisdiction City
-        for city in self.PAKISTANI_CITIES:
-            match_city = re.search(r"\b" + re.escape(city) + r"\b", text, flags=re.IGNORECASE)
-            if match_city:
-                result.jurisdiction_city = city
-                entities.append(ExtractedEntity("JURISDICTION", city, 0.90, match_city.start(), match_city.end()))
-                break
+        cities = list(re.finditer(r"\b(?:" + "|".join(self.PAKISTANI_CITIES) + r")\b", text, re.I))
+        if cities:
+            # Prefer the court heading to city mentions further down the filing.
+            match_city = min(cities, key=lambda m: abs(m.start() - court_match.start())) if court_match else cities[0]
+            city = match_city.group().title()
+            result.jurisdiction_city = city
+            entities.append(ExtractedEntity("JURISDICTION", city, 0.90, match_city.start(), match_city.end()))
 
         # 3. Case Number
         case_no_match = re.search(
@@ -119,7 +120,7 @@ class NLPPipeline:
 
         # 4. Parties (Petitioner / Appellant vs Respondent / Defendant)
         vs_match = re.search(
-            r"([A-Za-z0-9 &,\.\-]{3,80}?)\s*(?:\.\.\.|\s+)?(?:\(?(?:Petitioner|Appellant|Plaintiff)\)?)?\s*(?:\r?\n|\s)+\s*(?:VERSUS|VS\.?|V/S)\s*(?:\r?\n|\s)+\s*([A-Za-z0-9 &,\.\-]+?)(?:\s*\(?(?:Respondent|Defendant)\)?)?(?=\r?\n|$)",
+            r"([A-Za-z0-9 &,\.\-]{3,80}?)\s*(?:\.\.\.|\s+)?(?:\(?(?:Petitioner|Appellant|Plaintiff)\)?)?\s*(?:\r?\n|\s)+\s*(?:VERSUS|VS\.?|V/S|V\.)\s*(?:\r?\n|\s)+\s*([A-Za-z0-9 &,\.\-]+?)(?:\s*\(?(?:Respondent|Defendant)\)?)?(?=\r?\n|$)",
             text,
             flags=re.IGNORECASE,
         )
@@ -132,6 +133,16 @@ class NLPPipeline:
             if len(resp) > 2:
                 result.respondents.append(resp)
                 entities.append(ExtractedEntity("RESPONDENT", resp, 0.88))
+
+        for label, kind, names in (
+            ("Plaintiff|Petitioner|Appellant", "PETITIONER", result.petitioners),
+            ("Defendant|Respondent", "RESPONDENT", result.respondents),
+        ):
+            for match in re.finditer(rf"^[ \t]*(?:{label})[ \t]*:[ \t]*([^\r\n]{{2,150}})", text, re.I | re.M):
+                name = match.group(1).strip()
+                if name and name not in names:
+                    names.append(name)
+                    entities.append(ExtractedEntity(kind, name, 0.88, match.start(1), match.end(1)))
 
         # 5. Statutes
         statute_patterns = [
@@ -156,9 +167,9 @@ class NLPPipeline:
 
         # 6. Statutory Provisions (Sections, Orders, Rules, Articles)
         provision_patterns = [
-            r"\b(?:Section|Sec\.?|u/s)\s+(\d+[A-Za-z]?(?:\s*-\s*\d+[A-Za-z]?)?)\b",
+            r"\b(?:Section|Sec\.?|u/s)\s+(\d+(?:-?[A-Za-z])?(?:\s*-\s*\d+[A-Za-z]?)?)\b",
             r"\b(Order\s+[IVXLCDM]+\s+(?:Rule|R\.)\s+\d+)\b",
-            r"\b(Article\s+\d+[A-Za-z]?)\b",
+            r"\b(Article\s+\d+(?:-?[A-Za-z])?)\b",
         ]
         found_provisions: set[str] = set()
         for pat in provision_patterns:
@@ -171,6 +182,7 @@ class NLPPipeline:
         # 7. Disputed Dates
         date_patterns = [
             r"\b(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})\b",
+            r"\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})\b",
             r"\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December),?\s+\d{4})\b",
         ]
         found_dates: set[str] = set()
@@ -183,7 +195,7 @@ class NLPPipeline:
 
         # 8. Claim Amount
         amount_match = re.search(
-            r"\b(?:Rs\.?|PKR)\s*([\d,]+(?:\.\d+)?)\s*(?:/-\s*)?(?:(?:Lac|Lakh|Crore|Million|Billion)\b)?",
+            r"\b(?:Rs\.?|PKR)\s*([\d,]+(?:\.\d+)?)\s*(?:/-\s*)?(?:(Lac|Lakh|Crore|Million|Billion)\b)?",
             text,
             flags=re.IGNORECASE,
         )
@@ -191,14 +203,9 @@ class NLPPipeline:
             try:
                 num_part = amount_match.group(1).replace(",", "")
                 val = float(num_part)
-                # Check multiplier
-                surrounding = text[amount_match.start():amount_match.end() + 15].lower()
-                if "crore" in surrounding:
-                    val *= 10_000_000
-                elif "lakh" in surrounding or "lac" in surrounding:
-                    val *= 100_000
-                elif "million" in surrounding:
-                    val *= 1_000_000
+                units = {"lac": 100_000, "lakh": 100_000, "crore": 10_000_000,
+                         "million": 1_000_000, "billion": 1_000_000_000}
+                val *= units.get((amount_match.group(2) or "").lower(), 1)
                 result.claim_amount_pkr = val
                 entities.append(ExtractedEntity("AMOUNT", f"PKR {val:,.2f}", 0.85))
             except Exception:

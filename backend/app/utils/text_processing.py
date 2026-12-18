@@ -37,27 +37,84 @@ def sanitize_text(text: str, max_chars: int = 500_000) -> str:
     return cleaned[:max_chars].strip()
 
 
+# These patterns identify references, not the legal soundness of a claim.
+# Preserve the exact span for removal even when spacing or case varies.
+_STATUTES = {
+    "PPC": r"P\.?P\.?C\.?|Pakistan Penal Code",
+    "CPC": r"C\.?P\.?C\.?|Code of Civil Procedure",
+    "CRPC": r"Cr\.?P\.?C\.?|Code of Criminal Procedure",
+    "CONTRACT": r"Contract Act",
+    "CONSTITUTION": r"Constitution(?: of Pakistan)?",
+    "RELIEF": r"Specific Relief Act",
+    "LIMITATION": r"Limitation Act",
+}
+_STATUTE = "(?:" + "|".join(_STATUTES.values()) + r")(?!\w)(?:,? +\d{4})?"
+_NUMBER = r"\d+(?:[-\u2013]?[A-Z])?(?:\(\w+\))*"
+_LIST = _NUMBER + rf"(?:(?: *, *| +and +| *[&/] *){_NUMBER})*"
+_REFERENCE = re.compile(
+    r"(?<!\w)(?:"
+    r"\d{4}\s+(?:SCMR|PLD|CLC|MLD|YLR|PCrLJ|AIR|SCC|PLJ|PLR)\s+\d+"
+    r"|(?:PLD|AIR)\s+\d{4}\s+[A-Za-z.]+\s+\d+"
+    r"|\(\d{4}\)\s*\d+\s+SCC\s+\d+"
+    r"|\[\d{4}\]\s*(?:\d+\s+)?[A-Z]{2,8}(?:\s+(?:Civ|Crim|Admin|Comm|Ch|QB|KB))?\s+\d+"
+    r"|(?:W\.P\.|C\.P\.|Crl\.A\.|Civil Appeal|Suit|FIR)\s*(?:No\.?\s*)?\d+\s*(?:of|[-/])\s*\d{2,4}"
+    rf"|(?:(?P<prefix>{_STATUTE}) *,? +)?"
+    rf"(?P<provision>(?:Sections?|Sec\.?|u/s|Articles?|Art\.?) +{_LIST}"
+    rf"|Order +(?:[IVXLCDM]+|\d+) +Rules? +{_LIST})"
+    rf"(?: +(?:of +)?(?:the +)?(?P<suffix>{_STATUTE}))?"
+    r")(?!\w)", re.IGNORECASE
+)
+
+
 def extract_citation_patterns(text: str) -> list[str]:
-    """Find Pakistani and South Asian case law citations using regex patterns.
-    Examples:
-        - 2023 SCMR 1234
-        - PLD 2021 SC 456
-        - 2022 CLC 789
-        - 2020 MLD 1011
-        - 2019 YLR 55
-        - 2024 PCrLJ 12
-    """
-    patterns = [
-        r"\b\d{4}\s+(?:SCMR|PLD|CLC|MLD|YLR|PCrLJ|AIR|SCC)\s+\d+\b",
-        r"\b(?:PLD|AIR)\s+\d{4}\s+[A-Za-z]+\s+\d+\b",
-        r"\b(?:W\.P\.|C\.P\.|Crl\.A\.|Civil Appeal)\s+(?:No\.\s*)?\d+(?:\s*(?:of|-)\s*\d{4})\b",
-    ]
-    citations: set[str] = set()
-    for pat in patterns:
-        matches = re.findall(pat, text, flags=re.IGNORECASE)
-        for m in matches:
-            citations.add(re.sub(r"\s+", " ", m).strip())
-    return sorted(list(citations))
+    return sorted({m.group() for m in _REFERENCE.finditer(text)})
+
+
+def _normalized(ref: str) -> str:
+    value = " ".join(ref.upper().split()).replace("–", "-")
+    value = re.sub(r"^(SEC\.?|U/S) ", "SECTION ", value)
+    return re.sub(r"^ART\.? ", "ARTICLE ", value)
+
+
+def _reference_key(match: re.Match) -> tuple[str, str | None]:
+    provision = match.group("provision")
+    if not provision:
+        return _normalized(match.group()), None
+    name = match.group("prefix") or match.group("suffix") or ""
+    statute = next((key for key, pattern in _STATUTES.items() if re.match(pattern, name, re.I)), None)
+    return _normalized(provision), statute
+
+
+def audit_citations(draft: str, sources: list[dict[str, Any]], case_number: str | None = None) -> tuple[bool, list[str]]:
+    """Match case labels exactly and respect named statutes when checking provisions."""
+    allowed: set[tuple[str, str | None]] = set()
+    for source in sources:
+        label = source.get("citation") or ""
+        if not label:
+            continue
+        for match in _REFERENCE.finditer(label):
+            allowed.add(_reference_key(match))
+        for match in _REFERENCE.finditer(source.get("content") or ""):
+            if match.group("provision"):
+                allowed.add(_reference_key(match))
+    identifiers = {identifier for identifier, _ in allowed}
+    own = _normalized(case_number or "")
+    matched = False
+    invalid = set()
+    for match in _REFERENCE.finditer(draft):
+        identifier, statute = _reference_key(match)
+        if identifier == own and not match.group("provision"):
+            continue
+        if (identifier, statute) in allowed or (not statute and identifier in identifiers):
+            matched = True
+        else:
+            invalid.add(match.group())
+    return matched and not invalid, sorted(invalid)
+
+
+def redact_citations(draft: str, invalid: list[str]) -> str:
+    bad = set(invalid)
+    return _REFERENCE.sub(lambda m: "[Citation Removed - Unverified]" if m.group() in bad else m.group(), draft)
 
 
 def wrap_user_content(text: str, tag: str = "user_submitted_brief") -> str:

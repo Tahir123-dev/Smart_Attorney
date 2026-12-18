@@ -11,6 +11,9 @@ const InquirySchema = new mongoose.Schema(
     budget: { type: String, default: "", trim: true, maxlength: 120 },
     urgency: { type: String, default: "Standard", trim: true, maxlength: 40 },
     description: { type: String, default: "", trim: true, maxlength: 4000 },
+    analysisId: { type: String, default: "" },
+    // Snapshots are read only through the owner/recipient download handler.
+    reportText: { type: String, select: false },
     proposalType: { type: String, default: "query", trim: true, maxlength: 40, enum: ["proposal", "engagement letter", "query"] },
     status: { type: String, default: "New", trim: true, maxlength: 40, index: true },
     assignedTo: { type: String, default: "", trim: true, maxlength: 200, index: true },
@@ -47,6 +50,7 @@ export function toInquiryItem(record) {
     budget: text(source.budget, 120),
     urgency: text(source.urgency, 40) || "Standard",
     description: text(source.description),
+    hasReport: Boolean(source.analysisId),
     proposalType: text(source.proposalType, 40) || "query",
     status: text(source.status, 40) || "New",
     assignedTo: text(source.assignedTo, 200),

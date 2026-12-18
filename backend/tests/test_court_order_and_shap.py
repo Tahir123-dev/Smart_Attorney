@@ -52,9 +52,14 @@ async def test_court_order_classification_generation_and_docx() -> None:
     )
 
     assert reply.order_type == "INTERIM_INJUNCTION"
-    assert "Order XXXIX" in reply.applicable_procedure
+    assert "Order XXXIX" in service.classify_order(order_text)[1]
+    assert "Order XXXIX" not in reply.applicable_procedure
+    assert "Citation Removed" in reply.applicable_procedure
     assert reply.response_deadline == "14 days"
-    assert reply.verified is True
+    # This fixture contains no source for the procedural provisions in the
+    # template. The case citation alone cannot verify the whole draft.
+    assert reply.verified is False
+    assert reply.citation_warnings
     assert "WRITTEN REPLY" in reply.draft_reply_md
     assert "Ahmad Khan" in reply.draft_reply_md
     assert "DISCLAIMER" in reply.disclaimer
@@ -62,6 +67,9 @@ async def test_court_order_classification_generation_and_docx() -> None:
     docx_bytes = service.export_docx(reply)
     assert docx_bytes[:4] == b"PK\x03\x04"
     assert len(docx_bytes) > 1000
+    from io import BytesIO
+    from docx import Document
+    assert "Order XXXIX Rules 1, 2 & 4" not in "\n".join(p.text for p in Document(BytesIO(docx_bytes)).paragraphs)
 
 
 def test_court_order_critic_strips_hallucinated_citations() -> None:
@@ -73,7 +81,9 @@ def test_court_order_critic_strips_hallucinated_citations() -> None:
     assert verified is False
     assert len(warnings) == 1
     assert "2099 SCMR 1111" in warnings[0]
-    assert "[UNVERIFIED CITATION REMOVED: 2099 SCMR 1111]" in cleaned
+    assert "2099 SCMR 1111" not in cleaned
+    assert "PLD 2021 SC 456" in cleaned
+    assert "[Citation Removed - Unverified]" in cleaned
 
 
 @pytest.mark.asyncio
@@ -91,7 +101,8 @@ async def test_explainability_xgboost_shap_exact_attribution() -> None:
     )
 
     assert 0.0 <= strong_case.predicted_probability <= 100.0
-    assert strong_case.risk_band in {"Strong", "Moderate", "Challenging"}
+    assert strong_case.risk_band in {"High signal count", "Moderate", "Low signal count"}
+    assert "synthetic" in strong_case.disclaimer
     assert len(strong_case.top_contributions) == 5
     assert len(strong_case.all_contributions) == 8
 

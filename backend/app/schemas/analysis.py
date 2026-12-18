@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ── Legal entities ───────────────────────────────────────────────────────
@@ -21,7 +21,15 @@ class LegalEntitySchema(BaseModel):
 
 class AnalysisRequest(BaseModel):
     """Payload to trigger a new analysis run."""
-    document_id: uuid.UUID
+    document_id: uuid.UUID | None = None
+    case_summary: str | None = Field(default=None, max_length=25_000)
+
+    @model_validator(mode="after")
+    def check_input(self) -> "AnalysisRequest":
+        self.case_summary = (self.case_summary or "").strip() or None
+        if bool(self.document_id) == bool(self.case_summary):
+            raise ValueError("Provide either a document ID or a written case description.")
+        return self
 
 
 class AnalysisStatus(BaseModel):
@@ -43,6 +51,7 @@ class AnalysisResponse(BaseModel):
     legal_report_md: str | None = None
     citations: list[dict] | None = None
     verified: bool = False
+    agent_trace: dict | None = None
     retry_count: int = 0
     created_at: datetime | None = None
     completed_at: datetime | None = None
@@ -61,6 +70,7 @@ class SearchQuery(BaseModel):
 
 class SearchResult(BaseModel):
     """Single hit from corpus search."""
+    retrieval_mode: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
     citation: str

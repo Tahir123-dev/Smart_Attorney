@@ -70,8 +70,8 @@ class RAGPipeline:
         if _COHERE_AVAILABLE and settings.COHERE_API_KEY:
             self._cohere_client = cohere.AsyncClient(api_key=settings.COHERE_API_KEY)
 
-    async def embed_text(self, text_input: str) -> list[float]:
-        """Generate a dense embedding vector (1536-dim) with deterministic fallback."""
+    async def semantic_embedding(self, text_input: str) -> list[float] | None:
+        """Never compare a synthetic vector with a semantic index."""
         if self._openai_client:
             try:
                 resp = await self._openai_client.embeddings.create(
@@ -83,8 +83,13 @@ class RAGPipeline:
             except Exception as e:
                 logger.warning("openai_embedding_failed_using_fallback", error=str(e))
 
-        # Deterministic pseudo-embedding for testing/offline mode
-        # Projects md5 hash bytes into 1536 float dimensions
+        return None
+
+    async def embed_text(self, text_input: str) -> list[float]:
+        """Compatibility utility. Synthetic vectors are never used for search."""
+        vector = await self.semantic_embedding(text_input)
+        if vector is not None:
+            return vector
         dim = settings.EMBEDDING_DIMENSIONS
         h = hashlib.sha256(text_input.encode()).digest()
         vec = []
@@ -105,7 +110,7 @@ class RAGPipeline:
         doc_type: str | None = None,
     ) -> list[dict[str, Any]]:
         """Run end-to-end hybrid search: Dense + Sparse -> RRF -> Rerank."""
-        logger.info("hybrid_search_started", query=query[:80], filters=filters)
+        logger.info("hybrid_search_started", query_length=len(query))
 
         # 1. Retrieve dense & sparse candidates
         dense_results = await self._dense_search(query, top_n=30, jurisdiction=jurisdiction, doc_type=doc_type)
@@ -114,8 +119,12 @@ class RAGPipeline:
         # 2. Reciprocal Rank Fusion
         fused = self._reciprocal_rank_fusion(dense_results, sparse_results, k=60)
 
-        # 3. Re-ranking
-        reranked = await self._rerank(query, fused[:25], top_k=top_k)
+        # Keep one result per authority. Multiple matches in one judgment
+        # should not crowd every other case off the first page.
+        unique = {}
+        for candidate in fused:
+            unique.setdefault((candidate.jurisdiction, candidate.citation or candidate.id), candidate)
+        reranked = await self._rerank(query, list(unique.values())[:25], top_k=top_k)
 
         # Transform to output dicts
         results: list[dict[str, Any]] = []
@@ -123,6 +132,7 @@ class RAGPipeline:
             snippet = item.content[:300].replace("\n", " ").strip() + "..."
             results.append({
                 "id": str(item.id),
+                "retrieval_mode": "hybrid" if dense_results else "keyword",
                 "citation": item.citation,
                 "title": item.title,
                 "content": item.content,
@@ -144,11 +154,13 @@ class RAGPipeline:
         doc_type: str | None = None,
     ) -> list[ScoredChunk]:
         """Dense semantic search using pgvector cosine distance."""
-        vec = await self.embed_text(query)
+        vec = await self.semantic_embedding(query)
+        if vec is None:
+            return []
         vec_str = "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
 
         # Construct parameter-safe query
-        where_clauses = ["1=1"]
+        where_clauses = ["embedding IS NOT NULL"]
         params: dict[str, Any] = {"vec": vec_str, "top_n": top_n}
 
         if jurisdiction:
@@ -205,8 +217,26 @@ class RAGPipeline:
         "us", "was", "we", "what", "when", "where", "which", "who", "will", "with", "you",
     })
 
+    # Add legal vocabulary to plain-language queries without restricting
+    # results to specific statutes or jurisdictions.
+    _LEGAL_TERMS = (
+        (r"\b(?:deadlines?|time[- ]barred|out of time|too late to file)\b", "limitation prescribed period"),
+        (r"\b(?:inherit\w*|heirs?|probate|deceased|intestate)\b", "succession estate"),
+        (r"\b(?:cheques?|checks? bounced)\b", "negotiable instrument dishonour"),
+        (r"\b(?:coerced|forced|duress|signed under threat)\b", "coercion consent"),
+        (r"\b(?:custody|guardian\w*)\b.{0,80}\b(?:child|minor)\b", "guardians wards"),
+        (r"\b(?:evict\w*|landlord|tenant)\b", "tenancy rent premises"),
+        (r"\b(?:unpaid wages|fired|dismissed from work)\b", "employment termination labour"),
+        (r"\b(?:damage to reputation|slander|libel)\b", "defamation"),
+        (r"\b(?:scam\w*|defraud\w*)\b", "cheating fraud"),
+        (r"\b(?:arrested|in jail)\b", "detention bail"),
+        (r"\bcr\.?p\.?c\b", "criminal procedure"),
+        (r"\bc\.?p\.?c\b", "civil procedure"),
+        (r"\bp\.?p\.?c\b", "penal code"),
+    )
+
     def _build_or_tsquery(self, query: str) -> str:
-        """Build a safe OR-joined PostgreSQL tsquery string (BM25-style partial matching)."""
+        """Build an OR-joined keyword query from bounded alphanumeric tokens."""
         raw_tokens = re.findall(r"[A-Za-z0-9]+", query.lower())
         seen: set[str] = set()
         terms: list[str] = []
@@ -219,7 +249,10 @@ class RAGPipeline:
                 break
         if not terms:
             terms = [tok for tok in raw_tokens if tok][:6]
-        return " | ".join(terms)
+        for pattern, expansion in self._LEGAL_TERMS:
+            if re.search(pattern, query, re.I):
+                terms.extend(expansion.split())
+        return " | ".join(dict.fromkeys(terms))
 
     async def _sparse_search(
         self,
@@ -228,29 +261,46 @@ class RAGPipeline:
         jurisdiction: str | None = None,
         doc_type: str | None = None,
     ) -> list[ScoredChunk]:
-        """Sparse lexical full-text search using PostgreSQL tsvector (GIN) and OR-based ts_rank_cd."""
+        """BM25 over stemmed title and content terms, scoped to the active corpus."""
         ts_expr = self._build_or_tsquery(query)
         if not ts_expr:
             return []
-
-        where_clauses = ["search_vector @@ to_tsquery('english', :ts_expr)"]
-        params: dict[str, Any] = {"ts_expr": ts_expr, "top_n": top_n}
-
+        params: dict[str, Any] = {"words": ts_expr.replace(" | ", " "), "top_n": top_n}
+        filters = ["TRUE"]
         if jurisdiction:
-            where_clauses.append("jurisdiction = :jurisdiction")
+            filters.append("jurisdiction = :jurisdiction")
             params["jurisdiction"] = jurisdiction.upper()
         if doc_type:
-            where_clauses.append("doc_type = :doc_type")
+            filters.append("doc_type = :doc_type")
             params["doc_type"] = doc_type.upper()
-
-        where_sql = " AND ".join(where_clauses)
+        # PostgreSQL supplies stemming and term positions. Only matching terms
+        # contribute. The heading gets extra weight for explicit statute names.
         sql = f"""
-            SELECT id, citation, title, content, jurisdiction, doc_type, metadata,
-                   ts_rank_cd(search_vector, to_tsquery('english', :ts_expr), 32) as rank_score
-            FROM legal_corpus_chunks
-            WHERE {where_sql}
-            ORDER BY rank_score DESC
-            LIMIT :top_n
+            WITH docs AS (
+                SELECT id, search_vector,
+                       to_tsvector('english', coalesce(title, '') || ' ' || citation) AS heading,
+                       greatest(1, length(search_vector)) AS dl
+                FROM legal_corpus_chunks WHERE {' AND '.join(filters)}
+            ), stats AS (
+                SELECT count(*) AS n, avg(dl) AS avgdl FROM docs
+            ), terms AS (
+                SELECT unnest(tsvector_to_array(to_tsvector('english', :words))) AS term
+            ), matches AS (
+                SELECT d.id, d.dl, t.term, count(*) OVER (PARTITION BY t.term) AS df,
+                       cardinality(v.positions) + CASE WHEN t.term = ANY(tsvector_to_array(d.heading))
+                                                       THEN 3 ELSE 0 END AS tf
+                FROM docs d
+                CROSS JOIN LATERAL unnest(d.search_vector || d.heading) v
+                JOIN terms t ON v.lexeme = t.term
+            ), ranked AS (
+                SELECT id, sum(ln(1 + (n - df + 0.5) / (df + 0.5))
+                            * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * dl / avgdl))) AS rank_score
+                FROM matches CROSS JOIN stats
+                GROUP BY id ORDER BY rank_score DESC, id LIMIT :top_n
+            )
+            SELECT c.id, citation, title, content, jurisdiction, doc_type, metadata, rank_score
+            FROM ranked JOIN legal_corpus_chunks c ON c.id = ranked.id
+            ORDER BY rank_score DESC, c.id
         """
 
         chunks: list[ScoredChunk] = []

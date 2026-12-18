@@ -113,6 +113,7 @@ type ClientDashboardResponse = {
 };
 
 type LawyerItem = {
+  practiceAreas?: string[];
   id: string;
   name?: string;
   type?: string;
@@ -552,14 +553,14 @@ function LawyersView({ onBook, onMessage }: { onBook: (id: string) => void; onMe
   const { data, error, loading, reload } = usePolledData<LawyersResponse>("/api/lawyers");
 
   const lawyers = useMemo(() => Array.isArray(data?.lawyers) ? data.lawyers : [], [data]);
-  const areas = useMemo(() => ["All", ...Array.from(new Set(lawyers.map((lawyer) => String(lawyer.area || "").trim()).filter(Boolean)))], [lawyers]);
+  const areas = useMemo(() => ["All", ...Array.from(new Set(lawyers.flatMap((lawyer) => lawyer.practiceAreas || [lawyer.area || ""]).filter(Boolean)))], [lawyers]);
   const activeFilter = filter !== "All" && !areas.includes(filter) ? "All" : filter;
 
   const filtered = useMemo(() => {
     const needle = query.toLowerCase().trim();
     return lawyers.filter((lawyer) => {
-      const inArea = activeFilter === "All" || String(lawyer.area || "").toLowerCase().includes(activeFilter.toLowerCase());
-      const matches = !needle || [lawyer.name, lawyer.area, lawyer.city, lawyer.type, lawyer.bio, lawyer.firmName]
+      const inArea = activeFilter === "All" || (lawyer.practiceAreas || [lawyer.area]).includes(activeFilter);
+      const matches = !needle || [lawyer.name, ...(lawyer.practiceAreas || [lawyer.area]), lawyer.city, lawyer.type, lawyer.bio, lawyer.firmName]
         .some((value) => String(value || "").toLowerCase().includes(needle));
       return inArea && matches;
     });
@@ -588,7 +589,7 @@ function LawyersView({ onBook, onMessage }: { onBook: (id: string) => void; onMe
                 <span className="av">{lawyer.image ? <img src={lawyer.image} alt="" /> : initials(lawyer.name || "")}</span>
                 <div>
                   <p style={{ fontWeight: 700, fontSize: 17 }}>{textOrDash(lawyer.name)}</p>
-                  <p className="mut">{[lawyer.area, lawyer.price].filter((value) => Boolean(String(value || "").trim())).join(" · ") || "—"}</p>
+                  <p className="mut">{[lawyer.practiceAreas?.join(", ") || lawyer.area, lawyer.price].filter((value) => Boolean(String(value || "").trim())).join(" · ") || "—"}</p>
                   {rating !== null ? <p><span className="stars">{"★".repeat(rounded)}{"☆".repeat(5 - rounded)}</span> <span className="mut">{rating}</span></p> : null}
                 </div>
               </div>

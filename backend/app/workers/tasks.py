@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,8 +9,7 @@ from typing import Any
 import structlog
 from sqlalchemy import select
 
-from app.config import settings
-from app.database import async_session_factory
+from app.database import async_session_factory, engine
 from app.models.analysis import AnalysisResult, AnalysisStatus
 from app.models.chunk import DocumentChunk
 from app.models.document import Document, DocumentStatus
@@ -24,6 +22,38 @@ from app.services.storage_service import storage_service
 from app.workers.celery_app import celery_app
 
 logger = structlog.get_logger(__name__)
+
+
+class UnreadableDocument(ValueError):
+    """Permanent extraction error. Retrying the same input will not help."""
+
+
+async def _run_job(document_id: str, analysis_id: str | None, process_first: bool, last_attempt: bool) -> None:
+    # Celery calls asyncio.run once per job. Dispose pooled asyncpg connections
+    # on their own loop, even on errors, before that loop is closed.
+    try:
+        if process_first:
+            await _async_process_document(document_id)
+        if analysis_id:
+            await _async_run_analysis(analysis_id, document_id)
+    except Exception as exc:
+        if last_attempt or isinstance(exc, UnreadableDocument):
+            reason = str(exc) if isinstance(exc, UnreadableDocument) else "Processing failed. Please try again."
+            async with async_session_factory() as db:
+                doc = await db.get(Document, uuid.UUID(document_id))
+                if doc and doc.status in (DocumentStatus.PENDING, DocumentStatus.PROCESSING):
+                    doc.status = DocumentStatus.FAILED
+                    doc.failure_reason = reason
+                if analysis_id:
+                    analysis = await db.get(AnalysisResult, uuid.UUID(analysis_id))
+                    if analysis and analysis.status != AnalysisStatus.COMPLETED:
+                        analysis.status = AnalysisStatus.FAILED
+                        analysis.completed_at = datetime.now(timezone.utc)
+                        analysis.agent_trace = {"error": reason}
+                await db.commit()
+        raise
+    finally:
+        await engine.dispose()
 
 
 async def _async_process_document(document_id: str) -> None:
@@ -41,13 +71,17 @@ async def _async_process_document(document_id: str) -> None:
             logger.error("document_not_found_in_worker", doc_id=document_id)
             raise ValueError(f"Document {document_id} not found in database")
 
+        if doc.status in (DocumentStatus.EXTRACTED, DocumentStatus.ANALYZED):
+            return  # Redelivery or retry after extraction succeeded.
+        if doc.status == DocumentStatus.FAILED:
+            raise UnreadableDocument("This document is unavailable.")
         doc.status = DocumentStatus.PROCESSING
         await session.commit()
 
         try:
             storage_key = doc.storage_key or doc.filename
             storage_backend = getattr(doc, "storage_backend", None) or "local"
-            suffix = Path(doc.original_filename or doc.filename).suffix.lower() or ".pdf"
+            suffix = Path(doc.filename).suffix.lower() or ".pdf"
 
             # Fetch & decrypt from MinIO/S3 (or encrypted local fallback)
             raw_bytes = await storage_service.read_document(storage_key, storage_backend)
@@ -55,12 +89,14 @@ async def _async_process_document(document_id: str) -> None:
             # 2. Module 4.1: Process & Chunk inside auto-cleaned temp file
             with storage_service.decrypted_temp_file(raw_bytes, suffix=suffix) as temp_path:
                 processed = await doc_processor.process_document(str(temp_path), doc.mime_type)
+            if not processed.text.strip() or not processed.chunks:
+                raise UnreadableDocument("No readable text. Run OCR on scanned pages or type the case details.")
             doc.page_count = processed.page_count
 
             # 3. Store Chunks & Generate Embeddings
             for c in processed.chunks:
                 # Generate embedding vector
-                emb = await rag_pipeline.embed_text(c.content)
+                emb = await rag_pipeline.semantic_embedding(c.content)
                 db_chunk = DocumentChunk(
                     document_id=doc.id,
                     chunk_index=c.index,
@@ -96,8 +132,7 @@ async def _async_process_document(document_id: str) -> None:
 
         except Exception as exc:
             logger.exception("document_processing_failed", doc_id=document_id, error=str(exc))
-            doc.status = DocumentStatus.FAILED
-            await session.commit()
+            await session.rollback()
             raise
 
 
@@ -105,8 +140,10 @@ async def _async_process_document(document_id: str) -> None:
 def process_document_task(self, document_id: str) -> dict[str, Any]:
     """Celery task to run document extraction and NLP pipelines."""
     try:
-        asyncio.run(_async_process_document(document_id))
+        asyncio.run(_run_job(document_id, None, True, self.request.retries >= self.max_retries))
         return {"status": "success", "document_id": document_id}
+    except UnreadableDocument:
+        raise
     except Exception as exc:
         raise self.retry(exc=exc)
 
@@ -127,16 +164,25 @@ async def _async_run_analysis(analysis_id: str, document_id: str) -> None:
             logger.error("analysis_or_doc_not_found", a_id=analysis_id, d_id=document_id)
             raise ValueError(f"Analysis {analysis_id} or document {document_id} not found in database")
 
+        if analysis.status == AnalysisStatus.COMPLETED:
+            return
         analysis.status = AnalysisStatus.RUNNING
         await session.commit()
 
         try:
-            # Gather extracted chunks & entities for state
-            res_c = await session.execute(
-                select(DocumentChunk).where(DocumentChunk.document_id == d_uuid).order_by(DocumentChunk.chunk_index)
-            )
-            chunks = res_c.scalars().all()
-            full_text = "\n\n".join(c.content for c in chunks)
+            if doc.mime_type == "text/plain":
+                # The encrypted typed submission preserves paragraphs exactly.
+                # Joining overlapping search chunks would duplicate user facts.
+                raw = await storage_service.read_document(doc.storage_key or doc.filename, doc.storage_backend or "local")
+                full_text = raw.decode("utf-8")
+            else:
+                res_c = await session.execute(
+                    select(DocumentChunk).where(DocumentChunk.document_id == d_uuid).order_by(DocumentChunk.chunk_index)
+                )
+                full_text = "\n\n".join(c.content for c in res_c.scalars().all())
+
+            if not full_text.strip():
+                raise UnreadableDocument("No readable case facts were found.")
 
             res_e = await session.execute(select(LegalEntity).where(LegalEntity.document_id == d_uuid))
             entities_records = res_e.scalars().all()
@@ -146,6 +192,10 @@ async def _async_run_analysis(analysis_id: str, document_id: str) -> None:
             city_ent = next((e.value for e in entities_records if e.entity_type == EntityType.JURISDICTION), None)
 
             entities_dict: dict[str, Any] = {
+                "claim_amount_pkr": next(
+                    (float(e.value.removeprefix("PKR ").replace(",", "")) for e in entities_records
+                     if e.entity_type == EntityType.AMOUNT), None
+                ),
                 "court_name": court_ent,
                 "case_number": case_no_ent,
                 "jurisdiction_city": city_ent,
@@ -157,7 +207,7 @@ async def _async_run_analysis(analysis_id: str, document_id: str) -> None:
             }
 
             initial_state: AgentState = {
-                "raw_text": full_text[:20000],
+                "raw_text": full_text,
                 "extracted_entities": entities_dict,
                 "document_sections": [],
                 "search_queries": [],
@@ -180,6 +230,11 @@ async def _async_run_analysis(analysis_id: str, document_id: str) -> None:
             analysis.citations = final_state.get("retrieved_precedents")
             analysis.verified = final_state.get("is_verified", False)
             analysis.retry_count = final_state.get("retry_count", 0)
+            analysis.agent_trace = {
+                "review_required": not analysis.verified,
+                "citation_errors": final_state.get("citation_errors", []),
+                "draft_mode": final_state.get("draft_mode", "template"),
+            }
             analysis.status = AnalysisStatus.COMPLETED
             analysis.completed_at = datetime.now(timezone.utc)
 
@@ -189,17 +244,17 @@ async def _async_run_analysis(analysis_id: str, document_id: str) -> None:
 
         except Exception as exc:
             logger.exception("analysis_failed", a_id=analysis_id, error=str(exc))
-            analysis.status = AnalysisStatus.FAILED
-            analysis.completed_at = datetime.now(timezone.utc)
-            await session.commit()
+            await session.rollback()
             raise
 
 
 @celery_app.task(bind=True, max_retries=2, default_retry_delay=15)
-def run_analysis_task(self, analysis_id: str, document_id: str) -> dict[str, Any]:
+def run_analysis_task(self, analysis_id: str, document_id: str, process_first: bool = False) -> dict[str, Any]:
     """Celery task to run the LangGraph Multi-Agent legal analysis workflow."""
     try:
-        asyncio.run(_async_run_analysis(analysis_id, document_id))
+        asyncio.run(_run_job(document_id, analysis_id, process_first, self.request.retries >= self.max_retries))
         return {"status": "success", "analysis_id": analysis_id}
+    except UnreadableDocument:
+        raise
     except Exception as exc:
         raise self.retry(exc=exc)

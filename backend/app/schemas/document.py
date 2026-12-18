@@ -63,6 +63,7 @@ class DocumentDetail(BaseModel):
     # Aggregated from relationships
     entities_count: int = 0
     chunks_count: int = 0
+    failure_reason: str | None = None
 
 
 class DocumentChunkSchema(BaseModel):

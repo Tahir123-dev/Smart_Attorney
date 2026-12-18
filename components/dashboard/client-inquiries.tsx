@@ -116,23 +116,6 @@ export function ClientInquiriesView() {
   const [sending, setSending] = useState(false);
   const holdTimer = useRef<number | null>(null);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const draft = window.sessionStorage.getItem("smart_attorney_ai_report_draft");
-        if (draft) {
-          setTitle((prev) => prev || "AI Legal Analysis Report Consultation");
-          setDescription((prev) => prev || draft);
-          setDraftOpen(true);
-          window.sessionStorage.removeItem("smart_attorney_ai_report_draft");
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const load = useCallback(async () => {
     try {
       const [inquiryData, quoteData, conversationData, contactData] = await Promise.all([

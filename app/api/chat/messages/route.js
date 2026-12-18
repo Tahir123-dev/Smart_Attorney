@@ -84,7 +84,7 @@ export async function GET(request) {
       })
     }
 
-    const cached = await readCachedMessages(profile.id, conversationId)
+    const cached = params.get("fresh") === "1" ? null : await readCachedMessages(profile.id, conversationId)
     if (cached && !cached.stale) {
       const messages = cached.messages.slice(-RECENT_LIMIT)
       const oldest = messages[0]

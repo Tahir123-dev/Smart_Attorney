@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import json
 import math
 import os
@@ -30,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from sqlalchemy import text
+from sqlalchemy import text, update
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_JSONL = ROOT_DIR / "data" / "processed" / "corpus_chunks.jsonl"
@@ -63,14 +62,6 @@ from app.database import Base, async_session_factory, engine  # noqa: E402
 from app.models.corpus import LegalCorpusChunk  # noqa: E402
 
 
-def pseudo_embedding(text_input: str, dim: int = 1536) -> list[float]:
-    """Deterministic fallback vector (only used when --allow-offline-fallback is passed)."""
-    h = hashlib.sha256(text_input.encode("utf-8", errors="ignore")).digest()
-    vec = [math.sin(h[i % len(h)] + i) for i in range(dim)]
-    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-    return [x / norm for x in vec]
-
-
 async def embed_batch(
     client: httpx.AsyncClient,
     texts: list[str],
@@ -79,11 +70,11 @@ async def embed_batch(
     model: str,
     dimensions: int,
     allow_fallback: bool = False,
-) -> list[list[float]]:
+) -> list[list[float] | None]:
     """Embed a batch of texts using the OpenAI-compatible /embeddings endpoint with retries."""
     if not api_key:
         if allow_fallback:
-            return [pseudo_embedding(t, dimensions) for t in texts]
+            return [None] * len(texts)
         raise RuntimeError(
             "No embedding API key found (AI_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY). "
             "Set one in .env.local or pass --allow-offline-fallback for offline testing."
@@ -148,8 +139,8 @@ async def embed_batch(
             await asyncio.sleep(wait)
 
     if allow_fallback:
-        print(f"  [Embed] Falling back to offline pseudo-embeddings after error: {last_err}")
-        return [pseudo_embedding(t, dimensions) for t in texts]
+        print(f"  [Embed] Indexing keywords only after error: {last_err}")
+        return [None] * len(texts)
     raise RuntimeError(f"Batch embedding failed after retries: {last_err}")
 
 
@@ -271,32 +262,30 @@ async def ingest(
         existing_rows = await session.execute(
             text(
                 """
-                SELECT jurisdiction, citation, COALESCE(metadata->>'chunk_index', '0') AS cidx
+                SELECT jurisdiction, citation, COALESCE(metadata->>'chunk_index', '0') AS cidx,
+                       id, embedding IS NULL AS needs_embedding
                 FROM legal_corpus_chunks
                 """
             )
         )
-        existing_keys = {(r[0], r[1], str(r[2])) for r in existing_rows.fetchall()}
-        print(f"[DB] Existing rows in legal_corpus_chunks: {len(existing_keys)}")
+        existing = {(r[0], r[1], str(r[2])): r for r in existing_rows}
+        print(f"[DB] Existing rows in legal_corpus_chunks: {len(existing)}")
 
-        to_insert = [
-            rec
-            for rec in records
-            if (
-                rec["jurisdiction"],
-                rec["citation"],
-                str((rec.get("metadata") or {}).get("chunk_index", 0)),
-            )
-            not in existing_keys
+        def key(rec):
+            return rec["jurisdiction"], rec["citation"], str((rec.get("metadata") or {}).get("chunk_index", 0))
+
+        pending = [
+            rec for rec in records
+            if key(rec) not in existing or (api_key and existing[key(rec)].needs_embedding)
         ]
-        print(f"[DB] New chunks to embed & insert: {len(to_insert)}")
+        print(f"[DB] New chunks and missing vectors to process: {len(pending)}")
 
         t0 = time.perf_counter()
-        inserted = 0
+        processed = 0
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
-            for start in range(0, len(to_insert), batch_size):
-                batch = to_insert[start : start + batch_size]
+            for start in range(0, len(pending), batch_size):
+                batch = pending[start : start + batch_size]
                 embed_inputs = [f"{r['title']}\n{r['content']}" for r in batch]
                 vectors = await embed_batch(
                     client=client,
@@ -318,15 +307,24 @@ async def ingest(
                         metadata_=rec.get("metadata") or {},
                         embedding=vec,
                     )
-                    for rec, vec in zip(batch, vectors)
+                    for rec, vec in zip(batch, vectors) if key(rec) not in existing
                 ]
+                for rec, vec in zip(batch, vectors):
+                    row = existing.get(key(rec))
+                    if row is not None and vec is not None:
+                        await session.execute(
+                            update(LegalCorpusChunk)
+                            .where(LegalCorpusChunk.id == row.id, LegalCorpusChunk.embedding.is_(None),
+                                   LegalCorpusChunk.content == rec["content"])
+                            .values(embedding=vec)
+                        )
                 session.add_all(db_objs)
                 await session.commit()
-                inserted += len(db_objs)
+                processed += len(batch)
                 elapsed = time.perf_counter() - t0
-                print(f"  [Progress] {inserted}/{len(to_insert)} chunks ingested ({elapsed:.1f}s)")
+                print(f"  [Progress] {processed}/{len(pending)} chunks processed ({elapsed:.1f}s)")
                 # Pause between batches to respect per-minute embedding quota
-                if delay > 0 and start + batch_size < len(to_insert):
+                if api_key and delay > 0 and start + batch_size < len(pending):
                     await asyncio.sleep(delay)
 
     await create_search_indexes()
@@ -370,7 +368,7 @@ def main() -> None:
     parser.add_argument(
         "--allow-offline-fallback",
         action="store_true",
-        help="Allow deterministic SHA-256 fallback vectors if no API key is configured",
+        help="Index keywords only when embeddings are unavailable",
     )
     args = parser.parse_args()
 

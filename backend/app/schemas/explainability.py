@@ -21,7 +21,7 @@ class CaseFeatureInput(BaseModel):
 
 
 class ExplainabilityRequest(BaseModel):
-    """Request to compute XGBoost outcome probability and SHAP explanations."""
+    """Request to explain a synthetic document score using SHAP."""
 
     document_id: uuid.UUID | None = None
     case_summary: str | None = Field(default=None, max_length=25_000)
@@ -47,6 +47,7 @@ class ExplainabilityResponse(BaseModel):
 
     id: uuid.UUID
     document_id: uuid.UUID | None = None
+    model_basis: str = "synthetic_demo"
     predicted_probability: float
     risk_band: str
     base_value: float
@@ -66,6 +67,7 @@ class AnalyticsSummaryResponse(BaseModel):
     total_corpus_chunks: int
     total_court_order_replies: int
     total_explainability_reports: int
-    average_success_probability: float | None = None
+    model_basis: str = "synthetic_demo"
+    average_success_probability: float | None = Field(default=None, description="Legacy field for average demo points out of 100.")
     jurisdiction_breakdown: dict[str, int] = Field(default_factory=dict)
     recent_reports: list[dict[str, Any]] = Field(default_factory=list)

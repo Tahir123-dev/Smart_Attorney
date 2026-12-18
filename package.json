@@ -10,6 +10,7 @@
     "test": "node --test tests"
   },
   "dependencies": {
+    "@redis/client": "^5.12.5",
     "framer-motion": "^14.14.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",

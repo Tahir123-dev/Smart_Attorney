@@ -557,7 +557,7 @@ export function ChatPanel({ kind, user, initialPeerId }: Props) {
     return id;
   }, [api, kind, peer]);
 
-  const loadMessages = useCallback(async (conversation: string, silent = false) => {
+  const loadMessages = useCallback(async (conversation: string, silent = false, fresh = false) => {
     try {
       if (loadedConversationRef.current !== conversation) {
         loadedConversationRef.current = conversation;
@@ -566,7 +566,8 @@ export function ChatPanel({ kind, user, initialPeerId }: Props) {
         prependAnchorRef.current = null;
         setOlderAvailability(false);
       }
-      const data = await api<{ messages?: ChatMessage[]; hasMore?: boolean }>(`/api/chat/messages?conversationId=${encodeURIComponent(conversation)}`);
+      const data = await api<{ messages?: ChatMessage[]; hasMore?: boolean }>(`/api/chat/messages?conversationId=${encodeURIComponent(conversation)}${fresh ? "&fresh=1" : ""}`);
+      if (loadedConversationRef.current !== conversation) return;
       const incoming = data.messages || [];
       setMessages((previous) => {
         const retained = previous.filter((item) => item.id && olderIdsRef.current.has(String(item.id)));
@@ -910,12 +911,15 @@ export function ChatPanel({ kind, user, initialPeerId }: Props) {
       void loadMessages(conversationId, true);
     }, 5000);
 
+    source.addEventListener("refresh", () => {
+      if (activeConversationRef.current === conversationId) void loadMessages(conversationId, true, true);
+    });
     source.addEventListener("message_new", (event) => {
       try {
         const parsed: unknown = JSON.parse((event as MessageEvent).data);
         const message = parsed as ChatMessage;
         if (message.conversationId !== conversationId) return;
-        appendMessage(message);
+        appendMessage({ ...message, mine: message.senderId === profileRef.current?.id });
       } catch {}
     });
     source.addEventListener("message_read", () => {

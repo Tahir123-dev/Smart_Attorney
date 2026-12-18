@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             # Idempotent schema upgrades for existing PostgreSQL volumes
             for ddl in (
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS owner_user_id VARCHAR(128)",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS failure_reason VARCHAR(300)",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_key VARCHAR(500)",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_backend VARCHAR(32) NOT NULL DEFAULT 'local'",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_encrypted BOOLEAN NOT NULL DEFAULT FALSE",

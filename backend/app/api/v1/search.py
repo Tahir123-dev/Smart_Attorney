@@ -89,8 +89,12 @@ async def embed_text(body: EmbedRequest) -> EmbedResponse:
     """Return the embedding vector for a piece of text."""
     try:
         pipeline = RAGPipeline()
-        vector: list[float] = await pipeline.embed_text(body.text)
+        vector = await pipeline.semantic_embedding(body.text)
+        if vector is None:
+            raise HTTPException(status_code=503, detail="Semantic embeddings unavailable. Keyword search is available.")
         return EmbedResponse(embedding=vector)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("embed_failed", error=str(exc))
         raise HTTPException(

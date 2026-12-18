@@ -35,6 +35,7 @@ class Document(Base):
         default=DocumentStatus.PENDING,
     )
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     upload_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     owner_user_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)

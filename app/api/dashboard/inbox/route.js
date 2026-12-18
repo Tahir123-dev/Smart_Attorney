@@ -106,7 +106,7 @@ export async function GET(request) {
           company: inquiry.company,
           createdAt: inquiry.createdAt,
           meta: {
-            recordId: inquiry.id,
+            recordId: inquiry.id, hasReport: inquiry.hasReport,
             company: inquiry.company,
             practiceArea: inquiry.practiceArea,
             budget: inquiry.budget,
@@ -168,7 +168,7 @@ export async function GET(request) {
           proposalType: inquiry.proposalType,
           company: inquiry.recipientName,
           createdAt: inquiry.createdAt,
-          meta: { recordId: inquiry.id, recipientName: inquiry.recipientName, description: inquiry.description, proposalType: inquiry.proposalType },
+          meta: { recordId: inquiry.id, hasReport: inquiry.hasReport, recipientName: inquiry.recipientName, description: inquiry.description, proposalType: inquiry.proposalType },
         }))
       }
 
